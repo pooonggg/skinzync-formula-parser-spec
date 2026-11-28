@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formula Parser Spec — Rule-based vs AI &amp; Structured Data Schema</title>
+<style>
+:root {
+  --bg:#0f172a; --panel:#1e293b; --panel2:#162032; --border:#334155;
+  --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8;
+  --ok:#22c55e; --warn:#f59e0b; --danger:#ef4444; --purple:#a78bfa;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;
+  background:var(--bg); color:var(--text); line-height:1.55; font-size:14px;
+}
+.wrap { max-width:1360px; margin:0 auto; padding:20px 18px 48px; }
+header {
+  border-bottom:1px solid var(--border); padding-bottom:14px; margin-bottom:18px;
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:12px;
+}
+h1 { margin:0 0 4px; font-size:22px; color:#fff; }
+h2 { margin:26px 0 10px; font-size:17px; color:#fff; border-left:3px solid var(--accent); padding-left:10px; }
+h3 { margin:0 0 8px; font-size:15px; color:#fff; }
+.sub { color:var(--muted); margin:0; font-size:13px; }
+.badges { display:flex; flex-wrap:wrap; gap:6px; }
+.badge {
+  display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:600;
+  border:1px solid transparent;
+}
+.b-ok { background:#052e16; color:#86efac; border-color:#166534; }
+.b-warn { background:#451a03; color:#fcd34d; border-color:#92400e; }
+.b-danger { background:#450a0a; color:#fca5a5; border-color:#991b1b; }
+.b-info { background:#0c4a6e; color:#7dd3fc; border-color:#0369a1; }
+.tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.tab {
+  background:var(--panel); color:var(--text); border:1px solid var(--border);
+  padding:8px 14px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600;
+}
+.tab.active { background:#0369a1; border-color:var(--accent); color:#fff; }
+.split { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+@media (max-width:980px) { .split { grid-template-columns:1fr; } }
+.card {
+  background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px;
+  overflow:hidden;
+}
+.card-head {
+  display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;
+  margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);
+}
+.tbl-wrap { overflow-x:auto; max-height:430px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; }
+table { width:100%; border-collapse:collapse; font-size:12px; }
+th, td { padding:6px 8px; border-bottom:1px solid #283548; text-align:left; vertical-align:top; }
+th { background:#0f172a; color:#cbd5e1; position:sticky; top:0; font-weight:600; white-space:nowrap; }
+tr.dup td { background:rgba(245,158,11,.13); }
+tr.hl td { background:rgba(56,189,248,.10); }
+pre {
+  margin:0; padding:12px; background:#0b1220; border:1px solid var(--border); border-radius:6px;
+  overflow:auto; max-height:430px; font-size:12px; line-height:1.45; color:#bae6fd;
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+.shade-bar { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.sbtn {
+  background:var(--panel2); color:var(--text); border:1px solid var(--border);
+  padding:4px 9px; border-radius:6px; cursor:pointer; font-size:12px;
+}
+.sbtn.active { background:#1d4ed8; border-color:#60a5fa; color:#fff; }
+.sbtn.has-dup { border-color:var(--warn); }
+.note {
+  background:var(--panel2); border-left:3px solid var(--warn); padding:9px 12px;
+  border-radius:0 6px 6px 0; margin:10px 0; font-size:13px; color:#fde68a;
+}
+.note.ok { border-left-color:var(--ok); color:#bbf7d0; }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+@media (max-width:900px) { .grid3 { grid-template-columns:1fr; } }
+.svg-box {
+  background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px;
+  overflow-x:auto;
+}
+.meta-line { font-size:12px; color:var(--muted); margin-bottom:8px; }
+.kpi-row { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
+.kpi {
+  background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:8px 12px;
+  min-width:130px;
+}
+.kpi b { display:block; font-size:18px; color:#fff; }
+.kpi span { font-size:11px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>วิเคราะห์โครงสร้างไฟล์สูตรเครื่องสำอาง (Excel / PDF) และออกแบบ Structured Data</h1>
+      <p class="sub">เทียบต้นฉบับจริง (ซ้าย) กับผลลัพธ์ JSON มาตรฐานที่แตกเป็นรายสูตร (ขวา) พร้อมแยกเคสที่ Rule-based ทำได้ vs เคสที่ต้องใช้ AI หรือให้คนช่วย</p>
+    </div>
+    <div class="badges">
+      <span class="badge b-ok">Rule-based 100%: Excel หลายชีต / เมทริกซ์ 12 สี / PDF จ.ค.1</span>
+      <span class="badge b-warn">Hybrid + ถามโรงงาน: สารผสม Blend / ฟอนต์เพี้ยน</span>
+      <span class="badge b-danger">AI / Manual: PDF ไม่มี Text Layer / ตารางมั่ว</span>
+    </div>
+  </header>
+
+  <h2>1. ผังการคัดแยกไฟล์เข้าสู่ระบบ (Rule-based ก่อน ใช้ AI เฉพาะเมื่อจำเป็น)</h2>
+  <div class="svg-box">
+    <svg viewBox="0 0 1180 265" width="100%" style="min-width:780px;display:block" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L9,5 L0,9 z" fill="#94a3b8"/>
+        </marker>
+        <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L9,5 L0,9 z" fill="#22c55e"/>
+        </marker>
+        <marker id="arr-w" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L9,5 L0,9 z" fill="#f59e0b"/>
+        </marker>
+      </defs>
+      <!-- Nodes -->
+      <rect x="12" y="92" width="145" height="64" rx="8" fill="#162032" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="84" y="118" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">รับไฟล์สูตรลูกค้า</text>
+      <text x="84" y="137" fill="#94a3b8" font-size="11" text-anchor="middle">.xlsx / .csv / .pdf</text>
+
+      <rect x="195" y="92" width="165" height="64" rx="8" fill="#162032" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="277" y="116" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">ตรวจโครงสร้าง (ฟรี)</text>
+      <text x="277" y="135" fill="#94a3b8" font-size="11" text-anchor="middle">หาหัว INCI / นับคอลัมน์ %</text>
+
+      <!-- Path 1: Rule-based -->
+      <rect x="415" y="14" width="245" height="68" rx="8" fill="#052e16" stroke="#22c55e" stroke-width="1.5"/>
+      <text x="537" y="38" fill="#86efac" font-size="13" font-weight="700" text-anchor="middle">Rule-based Parser (ไม่ใช้ AI)</text>
+      <text x="537" y="56" fill="#cbd5e1" font-size="11" text-anchor="middle">• หลายชีต (1 ชีต = 1 เฉด)</text>
+      <text x="537" y="71" fill="#cbd5e1" font-size="11" text-anchor="middle">• เมทริกซ์ 2 มิติ (N คอลัมน์ %) • จ.ค.1 PDF</text>
+
+      <!-- Path 2: Hybrid -->
+      <rect x="415" y="96" width="245" height="60" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.5"/>
+      <text x="537" y="120" fill="#fcd34d" font-size="13" font-weight="700" text-anchor="middle">Hybrid + แจ้งเตือนข้อสงสัย</text>
+      <text x="537" y="139" fill="#cbd5e1" font-size="11" text-anchor="middle">สารผสม Blend / ฟอนต์เพี้ยน / ชื่อ INCI ซ้ำ</text>
+
+      <!-- Path 3: Fallback AI / Manual -->
+      <rect x="415" y="172" width="245" height="66" rx="8" fill="#450a0a" stroke="#ef4444" stroke-width="1.5"/>
+      <text x="537" y="196" fill="#fca5a5" font-size="13" font-weight="700" text-anchor="middle">AI Fallback / Manual Mapping</text>
+      <text x="537" y="213" fill="#cbd5e1" font-size="11" text-anchor="middle">PDF 0 ตัวอักษร / สแกน / หาหัวตารางไม่เจอ</text>
+      <text x="537" y="228" fill="#fca5a5" font-size="10.5" text-anchor="middle">(ต้องได้ Consent แบรนด์ก่อนส่ง AI)</text>
+
+      <!-- Standard Schema -->
+      <rect x="720" y="88" width="205" height="72" rx="8" fill="#1e1b4b" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="822" y="114" fill="#ddd6fe" font-size="13" font-weight="700" text-anchor="middle">Standard Formula JSON</text>
+      <text x="822" y="132" fill="#cbd5e1" font-size="11" text-anchor="middle">แยกเป็นรายเฉด + ตำแหน่งแถว</text>
+      <text x="822" y="148" fill="#cbd5e1" font-size="11" text-anchor="middle">เข้ากับ Schema ของ ADR-0015</text>
+
+      <!-- Human Confirm -->
+      <rect x="975" y="88" width="190" height="72" rx="8" fill="#162032" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="1070" y="114" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">แบรนด์ตรวจและยืนยัน</text>
+      <text x="1070" y="132" fill="#94a3b8" font-size="11" text-anchor="middle">ยืนยันสารซ้ำ / กรอก % สารผสม</text>
+      <text x="1070" y="148" fill="#86efac" font-size="11" text-anchor="middle">→ ส่งต่อหน้าเว็บยื่น อย.</text>
+
+      <!-- Arrows -->
+      <line x1="157" y1="124" x2="192" y2="124" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arr)"/>
+      <path d="M360,108 L385,108 L385,48 L412,48" fill="none" stroke="#22c55e" stroke-width="1.6" marker-end="url(#arr-ok)"/>
+      <line x1="360" y1="124" x2="412" y2="124" stroke="#f59e0b" stroke-width="1.6" marker-end="url(#arr-w)"/>
+      <path d="M360,140 L385,140 L385,205 L412,205" fill="none" stroke="#ef4444" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <path d="M660,48 L690,48 L690,110 L717,110" fill="none" stroke="#22c55e" stroke-width="1.6" marker-end="url(#arr-ok)"/>
+      <line x1="660" y1="124" x2="717" y2="124" stroke="#f59e0b" stroke-width="1.6" marker-end="url(#arr-w)"/>
+      <path d="M660,205 L690,205 L690,138 L717,138" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <line x1="925" y1="124" x2="972" y2="124" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arr)"/>
+
+      <!-- Feedback loop -->
+      <path d="M1070,160 L1070,252 L84,252 L84,159" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arr-w)"/>
+      <text x="580" y="246" fill="#fcd34d" font-size="11" text-anchor="middle">ถ้าขาด % สารผสมหรือไฟล์ผิด → แบรนด์ขอไฟล์ใหม่จากโรงงานแล้วอัปโหลดซ้ำ</text>
+    </svg>
+  </div>
+
+  <h2>2. ตัวอย่างจริง: ตารางต้นฉบับ (ซ้าย) เทียบกับ Structured Data ที่แปลงได้ (ขวา)</h2>
+  <div class="tabs" id="case-tabs">
+    <button class="tab active" data-case="yiwu">Case 1: Excel เมทริกซ์ 12 สี (Yiwu — อ้างอิงแถว×คอลัมน์)</button>
+    <button class="tab" data-case="charmiss">Case 2: Excel หลายชีต (Charmiss — 4 เฉด)</button>
+    <button class="tab" data-case="jc1">Case 3: PDF แบบ จ.ค.1 (ไม่มีคอลัมน์ %)</button>
+    <button class="tab" data-case="hard">Case 4: เคสที่ Rule-based ทำไม่ได้ / ต้องใช้ AI</button>
+  </div>
+
+  <div id="case-stage"></div>
+
+  <h2>3. โครงสร้างข้อมูลกลาง (Standard Data Schema) ที่ออกแบบไว้เชื่อมกับหน้าเว็บ</h2>
+  <div class="split">
+    <div class="card">
+      <div class="card-head"><h3>หลักการออกแบบ Schema (รองรับทุกประเภทไฟล์)</h3><span class="badge b-info">เข้ากับ ADR-0015</span></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>ระดับข้อมูล</th><th>ฟิลด์สำคัญ</th><th>เหตุผลที่ต้องออกแบบแบบนี้</th></tr></thead>
+          <tbody>
+            <tr><td><b>Document</b></td><td><code>file_name</code>, <code>detected_layout</code>, <code>parser_mode</code>, <code>warnings[]</code></td><td>บอกที่มาชัดเจนว่าอ่านด้วย Rule-based หรือ AI และเก็บคำเตือนระดับไฟล์ (เช่น ชื่อสินค้าในเซลล์ไม่ตรงชื่อชีต)</td></tr>
+            <tr><td><b>Formula / Shade</b></td><td><code>shade_code</code>, <code>shade_name</code>, <code>total_percent</code>, <code>duplicate_inci_flags[]</code></td><td>แตก 1 ไฟล์ออกเป็นรายสูตร/รายเฉดทันที ไม่ว่าต้นฉบับจะแยกชีต (Charmiss) หรือวางแนวนอนเป็นเมทริกซ์ 12 คอลัมน์ (Yiwu)</td></tr>
+            <tr><td><b>Ingredient Row</b></td><td><code>inci_name</code>, <code>cas_numbers[]</code>, <code>percent_ww</code>, <code>function</code>, <code>is_colorant</code>, <code>raw_material_group</code>, <code>source_ref</code></td><td>รองรับหลาย CAS ใน 1 สาร, แยก <code>percent_ww: null</code> ออกจาก <code>0</code>, เก็บชื่อ Raw Material ที่ Merge ไว้ และเก็บเลขชีต/แถว/คอลัมน์ไว้ย้อนตรวจ</td></tr>
+            <tr><td><b>Compound / AI Flags</b></td><td><code>is_compound_blend</code>, <code>sub_components[]</code>, <code>needs_human_confirm</code></td><td>ป้องกันไม่ให้ระบบเดาสัดส่วนย่อยของสารผสมหรือรวมแถวสารซ้ำเองโดยแบรนด์ยังไม่กดยืนยัน (ลดความเสี่ยงทางกฎหมาย)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>ตัวอย่างโครงสร้าง JSON กลาง (Contract)</h3><span class="badge b-ok">พร้อมทำเป็น API</span></div>
+<pre>{
+  "schema_version": "1.0",
+  "document": {
+    "file_name": "Copy of INCI-12-color eyeshadow-02^N(1).xlsx",
+    "detected_layout": "matrix_multi_shade | multi_sheet_standard | fda_jc1_pdf | vision_ai_draft",
+    "parser_mode": "rule_based | hybrid | vision_ai",
+    "manufacturer": "YIWU FAME COSMETICS CO.,LTD",
+    "warnings": ["ชื่อสินค้าใน A4 ไม่ตรงกับชื่อชีต"]
+  },
+  "formulas": [
+    {
+      "shade_code": "2-2#",
+      "shade_name": "nudemood",
+      "total_percent": 100.0,
+      "sum_status": "ok | out_of_range | partial_percent",
+      "duplicate_inci_flags": [
+        {
+          "inci_name": "MICA",
+          "occurrences": [
+            {"row": 11, "raw_material": "Raw material 02 (HS8325)", "percent_ww": 10.0},
+            {"row": 23, "raw_material": "Raw material 10 (2001C)", "percent_ww": 8.54},
+            {"row": 26, "raw_material": "Raw material 11 (5001C)", "percent_ww": 7.2}
+          ],
+          "proposed_sum_percent": 25.74,
+          "action_required": "BRAND_CONFIRM_MERGE"
+        }
+      ],
+      "ingredients": [
+        {
+          "inci_name": "DIMETHICONE",
+          "cas_numbers": ["63148-62-9"],
+          "percent_ww": 28.0,
+          "function": "Emollient",
+          "is_colorant": false,
+          "is_compound_blend": false,
+          "raw_material_group": "Raw material 03 (XIAMETER)",
+          "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "J"}
+        }
+      ]
+    }
+  ]
+}</pre>
+    </div>
+  </div>
+</div>
+
+<script>
+window.DEMO_DATA = {"charmiss": {"file_name": "Charmiss Hey Sis Highlight & Contour Palette 01 Warm Tone INCI 26.7.28.xlsx", "detected_layout": "multi_sheet_standard", "parser_mode": "rule_based", "product_name": "Charmiss Hey Sis Highlight & Contour Palette 01 Warm Tone", "manufacturer": "SCCTC", "shades": [{"shade_name": "Chocobi Cream", "sheet_name": "Chocobi Cream SCV6188WJ6221", "row_count": 19, "total_percent": 100.0, "colorant_count": 3, "raw_preview": [["Product Name", "Charmiss Hey Sis Highlight & Contour Palette 01 Warm Tone", "", ""], ["Produce", "SCCTC", "", ""], ["Shade Name", "Chocobi Cream", "", ""], ["Established By", "Kris", "", ""], ["Date", "2026-07-28 00:00:00", "", ""], ["Shade Name: Chocobi Cream", "", "Formula No: SCV6188WJ6221", ""], ["INCI NAME", "CAS No.", "% Conc.", "Function"], ["Talc", "14807-96-6", "28.196", "Skin protecting"], ["Synthetic Fluorphlogopite", "12003-38-2", "20.51162", "Anticaking"], ["Mica", "12001-26-2", "19.12067", "Opacifiers"], ["Silica", "7631-86-9 / 112945-52-5 / 60676-86-0", "9.8543425", "Anticaking"], ["Boron Nitride", "10043-11-5", "4.873", "Bulking Agents"]], "ingredients_top": [{"inci_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 28.196, "function": "Skin protecting", "is_colorant": false, "source_ref": {"sheet": "Chocobi Cream SCV6188WJ6221", "row": 8}}, {"inci_name": "SYNTHETIC FLUORPHLOGOPITE", "cas_numbers": ["12003-38-2"], "percent_ww": 20.51162, "function": "Anticaking", "is_colorant": false, "source_ref": {"sheet": "Chocobi Cream SCV6188WJ6221", "row": 9}}, {"inci_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 19.12067, "function": "Opacifiers", "is_colorant": false, "source_ref": {"sheet": "Chocobi Cream SCV6188WJ6221", "row": 10}}, {"inci_name": "SILICA", "cas_numbers": ["7631-86-9", "112945-52-5", "60676-86-0"], "percent_ww": 9.854342, "function": "Anticaking", "is_colorant": false, "source_ref": {"sheet": "Chocobi Cream SCV6188WJ6221", "row": 11}}, {"inci_name": "BORON NITRIDE", "cas_numbers": ["10043-11-5"], "percent_ww": 4.873, "function": "Bulking Agents", "is_colorant": false, "source_ref": {"sheet": "Chocobi Cream SCV6188WJ6221", "row": 12}}, {"inci_name": "POLYETHYLENE", "cas_numbers": ["9002-88-4"], "percent_ww": 4.406, "function": "Abrasive", "is_colorant": false, "source_ref": {"sheet": "Chocobi Cream SCV6188WJ6221", "row": 13}}, {"inci_name": "CI 77891", "cas_numbers": ["13463-67-7"], "percent_ww": 0.68385, "function": "Cosmetic Colorant", "is_colorant": true, "source_ref": {"sheet": "Chocobi Cream SCV6188WJ6221", "row": 24}}, {"inci_name": "CI 77492", "cas_numbers": ["51274-00-1", "1345-27-3", "20344-49-4", "52357-70-7"], "percent_ww": 0.42777, "function": "Cosmetic Colorant", "is_colorant": true, "source_ref": {"sheet": "Chocobi Cream SCV6188WJ6221", "row": 25}}]}, {"shade_name": "Playground Dirt", "sheet_name": "Playground Dirt  SCV6188WJ6215 ", "row_count": 20, "total_percent": 100.0, "colorant_count": 4, "raw_preview": [["Product Name", "Charmiss Hey Sis Highlight & Contour Palette 01 Warm Tone", "", ""], ["Produce", "SCCTC", "", ""], ["Shade Name", "Playground Dirt  ", "", ""], ["Established By", "Jiadongying", "", ""], ["Date", "2026-07-28 00:00:00", "", ""], ["Shade Name: Playground Dirt  ", "", "Formula No: SCV6188WJ6215 ", ""], ["INCI NAME", "CAS No.", "% Conc.", "Function"], ["TALC", "14807-96-6", "38.542725", "Skin protecting"], ["MICA", "12001-26-2", "33.40236", "OPACIFYING"], ["SILICA", "7631-86-9", "4.8051225", "Anticaking"], ["POLYETHYLENE", "9002-88-4", "3.953", "VISCOSITY CONTROLLING"], ["MINERAL OIL", "8012-95-1/ 8042-47-5/ 8020-83-5", "2.287", "Emollients"]], "ingredients_top": [{"inci_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 38.542725, "function": "Skin protecting", "is_colorant": false, "source_ref": {"sheet": "Playground Dirt  SCV6188WJ6215", "row": 8}}, {"inci_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 33.40236, "function": "OPACIFYING", "is_colorant": false, "source_ref": {"sheet": "Playground Dirt  SCV6188WJ6215", "row": 9}}, {"inci_name": "SILICA", "cas_numbers": ["7631-86-9"], "percent_ww": 4.805123, "function": "Anticaking", "is_colorant": false, "source_ref": {"sheet": "Playground Dirt  SCV6188WJ6215", "row": 10}}, {"inci_name": "POLYETHYLENE", "cas_numbers": ["9002-88-4"], "percent_ww": 3.953, "function": "VISCOSITY CONTROLLING", "is_colorant": false, "source_ref": {"sheet": "Playground Dirt  SCV6188WJ6215", "row": 11}}, {"inci_name": "MINERAL OIL", "cas_numbers": ["8012-95-1", "8042-47-5", "8020-83-5"], "percent_ww": 2.287, "function": "Emollients", "is_colorant": false, "source_ref": {"sheet": "Playground Dirt  SCV6188WJ6215", "row": 12}}, {"inci_name": "BORON NITRIDE", "cas_numbers": ["10043-11-5"], "percent_ww": 1.977, "function": "Absorbent", "is_colorant": false, "source_ref": {"sheet": "Playground Dirt  SCV6188WJ6215", "row": 13}}, {"inci_name": "CI 77492", "cas_numbers": ["51274-00-1"], "percent_ww": 3.7151, "function": "Cosmetic Colorant", "is_colorant": true, "source_ref": {"sheet": "Playground Dirt  SCV6188WJ6215", "row": 24}}, {"inci_name": "CI 77491", "cas_numbers": ["1309-37-1"], "percent_ww": 2.55013, "function": "Cosmetic Colorant", "is_colorant": true, "source_ref": {"sheet": "Playground Dirt  SCV6188WJ6215", "row": 25}}]}, {"shade_name": "Golden Treat", "sheet_name": "Golden Treat SCV6320YH 6332X ", "row_count": 22, "total_percent": 100.0, "colorant_count": 4, "raw_preview": [["Product Name", "Charmiss Hey Sis Highlight & Contour Palette 01 Warm Tone", "", ""], ["Produce", "SCCTC", "", ""], ["Shade Name", "Golden Treat", "", ""], ["Established By", "Jiadongying", "", ""], ["Date", "2026-07-28 00:00:00", "", ""], ["Shade Name: Golden Treat", "", "Formula No: SCV6320YH 6332X ", ""], ["INCI NAME", "CAS No.", "% Conc.", "Function"], ["MICA", "12001-26-2", "16.283324", "OPACIFYING"], ["DIMETHICONE", "63148-62-9", "12.79555", "Emollients"], ["TALC", "14807-96-6", "10.86345", "Skin protecting"], ["ISONONYL ISONONANOATE", "59219-71-5 / 42131-25-9", "9.103", "Emollients"], ["PHENYL TRIMETHICONE", "2116-84-9", "7.965", "Skin Conditioning"]], "ingredients_top": [{"inci_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 16.283324, "function": "OPACIFYING", "is_colorant": false, "source_ref": {"sheet": "Golden Treat SCV6320YH 6332X", "row": 8}}, {"inci_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 12.79555, "function": "Emollients", "is_colorant": false, "source_ref": {"sheet": "Golden Treat SCV6320YH 6332X", "row": 9}}, {"inci_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 10.86345, "function": "Skin protecting", "is_colorant": false, "source_ref": {"sheet": "Golden Treat SCV6320YH 6332X", "row": 10}}, {"inci_name": "ISONONYL ISONONANOATE", "cas_numbers": ["59219-71-5", "42131-25-9"], "percent_ww": 9.103, "function": "Emollients", "is_colorant": false, "source_ref": {"sheet": "Golden Treat SCV6320YH 6332X", "row": 11}}, {"inci_name": "PHENYL TRIMETHICONE", "cas_numbers": ["2116-84-9"], "percent_ww": 7.965, "function": "Skin Conditioning", "is_colorant": false, "source_ref": {"sheet": "Golden Treat SCV6320YH 6332X", "row": 12}}, {"inci_name": "CALCIUM ALUMINUM BOROSILICATE", "cas_numbers": ["65997-17-3"], "percent_ww": 7.659265, "function": "Bulking", "is_colorant": false, "source_ref": {"sheet": "Golden Treat SCV6320YH 6332X", "row": 13}}, {"inci_name": "CI 77891", "cas_numbers": ["13463-67-7"], "percent_ww": 13.629198, "function": "Cosmetic Colorant", "is_colorant": true, "source_ref": {"sheet": "Golden Treat SCV6320YH 6332X", "row": 26}}, {"inci_name": "CI 77491", "cas_numbers": ["1309-37-1"], "percent_ww": 0.32107, "function": "Cosmetic Colorant", "is_colorant": true, "source_ref": {"sheet": "Golden Treat SCV6320YH 6332X", "row": 27}}]}, {"shade_name": "Muddy Shoes", "sheet_name": "Muddy Shoes SCV6188WJ6211", "row_count": 15, "total_percent": 100.0, "colorant_count": 5, "raw_preview": [["Product Name", "Charmiss Hey Sis Highlight & Contour Palette 01 Warm Tone", "", ""], ["Produce", "SCCTC", "", ""], ["Shade Name", "Muddy Shoes", "", ""], ["Established By", "Kris", "", ""], ["Date", "2026-07-28 00:00:00", "", ""], ["Shade Name: Muddy Shoes", "", "Formula No: SCV6188WJ6211", ""], ["INCI NAME", "CAS No.", "% Conc.", "Function"], ["Mica", "12001-26-2", "43.288", "Opacifiers"], ["Talc", "14807-96-6", "21.981", "Skin protecting"], ["Octyldodecanol", "5333-42-6", "5.862", "Skin Conditioning - Emollient"], ["Silica", "7631-86-9 / 112945-52-5 / 60676-86-0", "5.482", "Anticaking"], ["Triethoxycaprylylsilane", "2943-75-1", "2.445", "Binding"]], "ingredients_top": [{"inci_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 43.288, "function": "Opacifiers", "is_colorant": false, "source_ref": {"sheet": "Muddy Shoes SCV6188WJ6211", "row": 8}}, {"inci_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 21.981, "function": "Skin protecting", "is_colorant": false, "source_ref": {"sheet": "Muddy Shoes SCV6188WJ6211", "row": 9}}, {"inci_name": "OCTYLDODECANOL", "cas_numbers": ["5333-42-6"], "percent_ww": 5.862, "function": "Skin Conditioning - Emollient", "is_colorant": false, "source_ref": {"sheet": "Muddy Shoes SCV6188WJ6211", "row": 10}}, {"inci_name": "SILICA", "cas_numbers": ["7631-86-9", "112945-52-5", "60676-86-0"], "percent_ww": 5.482, "function": "Anticaking", "is_colorant": false, "source_ref": {"sheet": "Muddy Shoes SCV6188WJ6211", "row": 11}}, {"inci_name": "TRIETHOXYCAPRYLYLSILANE", "cas_numbers": ["2943-75-1"], "percent_ww": 2.445, "function": "Binding", "is_colorant": false, "source_ref": {"sheet": "Muddy Shoes SCV6188WJ6211", "row": 12}}, {"inci_name": "POLYETHYLENE", "cas_numbers": ["9002-88-4"], "percent_ww": 2.255, "function": "Abrasive", "is_colorant": false, "source_ref": {"sheet": "Muddy Shoes SCV6188WJ6211", "row": 13}}, {"inci_name": "CI 77891", "cas_numbers": ["13463-67-7"], "percent_ww": 8.747, "function": "Cosmetic Colorant", "is_colorant": true, "source_ref": {"sheet": "Muddy Shoes SCV6188WJ6211", "row": 18}}, {"inci_name": "CI 77491", "cas_numbers": ["1309-37-1", "1317-61-9", "1345-27-3", "52357-70-7", "1345-25-1"], "percent_ww": 3.143, "function": "Cosmetic Colorant", "is_colorant": true, "source_ref": {"sheet": "Muddy Shoes SCV6188WJ6211", "row": 19}}]}]}, "yiwu": {"file_name": "Copy of INCI-12-color eyeshadow-02^N(1).xlsx", "detected_layout": "matrix_multi_shade", "parser_mode": "rule_based", "product_name_in_cell": "Product Name:(12-color eyeshadow-01#）", "sheet_name": "12-color eyeshadow-02#", "manufacturer": "YIWU FAME COSMETICS CO.,LTD", "warnings": ["ชื่อสินค้าในเซลล์ A4 (12-color eyeshadow-01#) ไม่ตรงกับชื่อชีตและภาพบนหัวตาราง (12-color eyeshadow-02#)", "มีเซลล์ Merge ในคอลัมน์ Raw Material (A14:B16, A19:B21, A23:B25, A26:B27, A29:B30) สำหรับสารผสม", "พบชื่อ INCI ซ้ำหลายแถวในเฉดเดียวกัน (เช่น MICA, CI 77891, TIN OXIDE) ต้องให้แบรนด์ยืนยันก่อนรวม %"], "matrix_preview": [["Row", "Raw Material (Merged)", "INCI NAME", "CAS", "Function", "2-1# Rosy pop", "2-2# nudemood", "2-3# sandy snack"], ["R10", "Raw material 01 / HT10", "TALC", "14807-96-6", "Filler", "—", "—", "39.500"], ["R11", "Raw material 02 / HS8325", "MICA", "12001-26-2", "Filler", "11.300", "10.000", "22.000"], ["R12", "Raw material 03 / XIAMETER", "DIMETHICONE", "63148-62-9", "Emollient", "24.000", "28.000", "7.500"], ["R14", "Raw material 05 / COSMI 8515 (Merge R14:R16)", "SYNTHETIC FLUORPHLOGOPITE", "12003-38-2", "Filler", "25.730", "0.840", "—"], ["R15", "↳ (สืบทอดจาก R14)", "CI 77891", "13463-67-7", "Colorant", "7.100", "0.250", "—"], ["R16", "↳ (สืบทอดจาก R14)", "TIN OXIDE", "18282-10-5", "Filler", "0.170", "0.010", "—"], ["R20", "Raw material 08 / COSMI 950-R1 (Merge R19:R21)", "CI 77891 (ซ้ำ!)", "13463-67-7", "Colorant", "3.200", "3.200", "—"], ["R23", "Raw material 10 / 2001C (Merge R23:R25)", "MICA (ซ้ำ!)", "12001-26-2", "Filler", "—", "8.540", "—"], ["R24", "↳ (สืบทอดจาก R23)", "CI 77891 (ซ้ำ!)", "13463-67-7", "Colorant", "—", "6.380", "—"], ["R26", "Raw material 11 / 5001C (Merge R26:R27)", "MICA (ซ้ำ!)", "12001-26-2", "Filler", "—", "7.200", "—"], ["R42", "Total (=SUM)", "—", "—", "—", "100.000", "100.000", "100.000"]], "shades": [{"shade_code": "2-1#", "shade_name": "Rosy pop", "col_letter": "I", "raw_row_count": 16, "unique_inci_count": 14, "total_percent": 100.0, "duplicate_inci_flags": [{"inci_name": "CI 77891", "occurrences": [{"row": 15, "raw_material": "Raw material 05 (COSMI 8515)", "percent_ww": 7.1}, {"row": 20, "raw_material": "Raw material 08 (COSMI 950-R1)", "percent_ww": 3.2}], "proposed_sum_percent": 10.3}, {"inci_name": "TIN OXIDE", "occurrences": [{"row": 16, "raw_material": "Raw material 05 (COSMI 8515)", "percent_ww": 0.17}, {"row": 21, "raw_material": "Raw material 08 (COSMI 950-R1)", "percent_ww": 0.2}], "proposed_sum_percent": 0.37}], "ingredients_sample": [{"inci_name": "SYNTHETIC FLUORPHLOGOPITE", "pcpc_name": "SYNTHETIC FLUORPHLOGOPITE", "cas_numbers": ["12003-38-2"], "percent_ww": 25.73, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 05 (COSMI 8515)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 14, "col": "I"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 24.0, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "I"}}, {"inci_name": "CALCIUM ALUMINUM BOROSILICATE", "pcpc_name": "CALCIUM ALUMINUM BOROSILICATE", "cas_numbers": ["65997-17-3"], "percent_ww": 16.6, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 08 (COSMI 950-R1)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 19, "col": "I"}}, {"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 11.3, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "I"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.5, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "I"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 7.1, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 05 (COSMI 8515)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 15, "col": "I"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 3.2, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 08 (COSMI 950-R1)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 20, "col": "I"}}]}, {"shade_code": "2-2#", "shade_name": "nudemood", "col_letter": "J", "raw_row_count": 20, "unique_inci_count": 13, "total_percent": 100.0, "duplicate_inci_flags": [{"inci_name": "MICA", "occurrences": [{"row": 11, "raw_material": "Raw material 02 (HS8325)", "percent_ww": 10.0}, {"row": 23, "raw_material": "Raw material 10 (2001C)", "percent_ww": 8.54}, {"row": 26, "raw_material": "Raw material 11 (5001C)", "percent_ww": 7.2}], "proposed_sum_percent": 25.74}, {"inci_name": "CI 77891", "occurrences": [{"row": 15, "raw_material": "Raw material 05 (COSMI 8515)", "percent_ww": 0.25}, {"row": 20, "raw_material": "Raw material 08 (COSMI 950-R1)", "percent_ww": 3.2}, {"row": 24, "raw_material": "Raw material 10 (2001C)", "percent_ww": 6.38}], "proposed_sum_percent": 9.83}, {"inci_name": "TIN OXIDE", "occurrences": [{"row": 16, "raw_material": "Raw material 05 (COSMI 8515)", "percent_ww": 0.01}, {"row": 21, "raw_material": "Raw material 08 (COSMI 950-R1)", "percent_ww": 0.2}, {"row": 25, "raw_material": "Raw material 10 (2001C)", "percent_ww": 0.08}], "proposed_sum_percent": 0.29}, {"inci_name": "CI 77491", "occurrences": [{"row": 27, "raw_material": "Raw material 11 (5001C)", "percent_ww": 4.8}, {"row": 33, "raw_material": "Raw material 15 (Quantum® Iron R116)", "percent_ww": 0.5}], "proposed_sum_percent": 5.3}], "ingredients_sample": [{"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 28.0, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "J"}}, {"inci_name": "CALCIUM ALUMINUM BOROSILICATE", "pcpc_name": "CALCIUM ALUMINUM BOROSILICATE", "cas_numbers": ["65997-17-3"], "percent_ww": 16.6, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 08 (COSMI 950-R1)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 19, "col": "J"}}, {"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 10.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "J"}}, {"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 8.54, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 10 (2001C)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 23, "col": "J"}}, {"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 7.2, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 11 (5001C)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 26, "col": "J"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 0.25, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 05 (COSMI 8515)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 15, "col": "J"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 3.2, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 08 (COSMI 950-R1)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 20, "col": "J"}}]}, {"shade_code": "2-3#", "shade_name": "sandy snack", "col_letter": "K", "raw_row_count": 14, "unique_inci_count": 14, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 39.5, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "K"}}, {"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 22.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "K"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 7.5, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "K"}}, {"inci_name": "BORON NITRIDE", "pcpc_name": "BORON NITRIDE", "cas_numbers": ["10043-11-5"], "percent_ww": 6.3, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 09 (SF-6)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 22, "col": "K"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "K"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 10.5, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 14 (C47-060)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 32, "col": "K"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 1.0, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "K"}}]}, {"shade_code": "2-4#", "shade_name": "brick chick", "col_letter": "L", "raw_row_count": 15, "unique_inci_count": 15, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 40.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "L"}}, {"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 30.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "L"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 7.5, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "L"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "L"}}, {"inci_name": "SILICA", "pcpc_name": "SILICA", "cas_numbers": ["7631-86-9"], "percent_ww": 4.2, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 06 (SILIA LX 7)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 17, "col": "L"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 3.1, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 14 (C47-060)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 32, "col": "L"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 2.3, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "L"}}]}, {"shade_code": "2-5#", "shade_name": "muddy buddy", "col_letter": "M", "raw_row_count": 15, "unique_inci_count": 15, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 40.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "M"}}, {"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 28.8, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "M"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 7.5, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "M"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "M"}}, {"inci_name": "SILICA", "pcpc_name": "SILICA", "cas_numbers": ["7631-86-9"], "percent_ww": 4.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 06 (SILIA LX 7)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 17, "col": "M"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 2.0, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 14 (C47-060)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 32, "col": "M"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 3.5, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "M"}}]}, {"shade_code": "2-6#", "shade_name": "dirty brown", "col_letter": "N", "raw_row_count": 13, "unique_inci_count": 13, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 40.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "N"}}, {"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 23.7, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "N"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 7.5, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "N"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "N"}}, {"inci_name": "ALUMINUM STARCH OCTENYLSUCCINATE", "pcpc_name": "ALUMINUM STARCH OCTENYLSUCCINATE", "cas_numbers": ["9087-61-0"], "percent_ww": 6.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 07 (ST-12)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 18, "col": "N"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 5.7, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "N"}}, {"inci_name": "CI 77499", "pcpc_name": "BLACK IRON OXIDES", "cas_numbers": ["1317-61-9"], "percent_ww": 5.9, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 16 (Quantum® Iron B361)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 34, "col": "N"}}]}, {"shade_code": "2-7#", "shade_name": "bronze trouble", "col_letter": "O", "raw_row_count": 13, "unique_inci_count": 13, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 50.7, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "O"}}, {"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 20.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "O"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 8.0, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "O"}}, {"inci_name": "SILICA", "pcpc_name": "SILICA", "cas_numbers": ["7631-86-9"], "percent_ww": 5.3, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 06 (SILIA LX 7)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 17, "col": "O"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 5.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "O"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 1.9, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "O"}}, {"inci_name": "CI 15850", "pcpc_name": "D&C RED NO. 7 CALCIUM LAKE", "cas_numbers": ["5281-04-9"], "percent_ww": 0.5, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 19 (C19-7711)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 37, "col": "O"}}]}, {"shade_code": "2-8#", "shade_name": "peachy kiss", "col_letter": "P", "raw_row_count": 16, "unique_inci_count": 16, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 32.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "P"}}, {"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 26.7, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "P"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 7.0, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "P"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "P"}}, {"inci_name": "SILICA", "pcpc_name": "SILICA", "cas_numbers": ["7631-86-9"], "percent_ww": 5.8, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 06 (SILIA LX 7)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 17, "col": "P"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 14.5, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 14 (C47-060)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 32, "col": "P"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 0.5, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "P"}}]}, {"shade_code": "2-9#", "shade_name": "lattecreamy", "col_letter": "Q", "raw_row_count": 13, "unique_inci_count": 13, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 43.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "Q"}}, {"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 21.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "Q"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 9.2, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "Q"}}, {"inci_name": "SILICA", "pcpc_name": "SILICA", "cas_numbers": ["7631-86-9"], "percent_ww": 6.2, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 06 (SILIA LX 7)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 17, "col": "Q"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "Q"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 5.0, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 14 (C47-060)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 32, "col": "Q"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 4.0, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "Q"}}]}, {"shade_code": "2-10#", "shade_name": "pink mocha", "col_letter": "R", "raw_row_count": 15, "unique_inci_count": 15, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 31.7, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "R"}}, {"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 20.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "R"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 7.5, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "R"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "R"}}, {"inci_name": "BORON NITRIDE", "pcpc_name": "BORON NITRIDE", "cas_numbers": ["10043-11-5"], "percent_ww": 6.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 09 (SF-6)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 22, "col": "R"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 7.8, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "R"}}, {"inci_name": "CI 77499", "pcpc_name": "BLACK IRON OXIDES", "cas_numbers": ["1317-61-9"], "percent_ww": 5.6, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 16 (Quantum® Iron B361)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 34, "col": "R"}}]}, {"shade_code": "2-11#", "shade_name": "wetrose", "col_letter": "S", "raw_row_count": 14, "unique_inci_count": 14, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 28.7, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "S"}}, {"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 20.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "S"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 8.0, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "S"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "S"}}, {"inci_name": "SILICA", "pcpc_name": "SILICA", "cas_numbers": ["7631-86-9"], "percent_ww": 6.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 06 (SILIA LX 7)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 17, "col": "S"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 13.1, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "S"}}, {"inci_name": "CI 77499", "pcpc_name": "BLACK IRON OXIDES", "cas_numbers": ["1317-61-9"], "percent_ww": 8.6, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 16 (Quantum® Iron B361)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 34, "col": "S"}}]}, {"shade_code": "2-12#", "shade_name": "brick attack", "col_letter": "T", "raw_row_count": 14, "unique_inci_count": 14, "total_percent": 100.0, "duplicate_inci_flags": [], "ingredients_sample": [{"inci_name": "TALC", "pcpc_name": "TALC", "cas_numbers": ["14807-96-6"], "percent_ww": 44.65, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 01 (HT10)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 10, "col": "T"}}, {"inci_name": "MICA", "pcpc_name": "MICA", "cas_numbers": ["12001-26-2"], "percent_ww": 20.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 02 (HS8325)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 11, "col": "T"}}, {"inci_name": "DIMETHICONE", "pcpc_name": "DIMETHICONE", "cas_numbers": ["63148-62-9"], "percent_ww": 7.0, "function": "Emollient", "is_colorant": false, "raw_material_group": "Raw material 03 (XIAMETER™ PMX-200 Silicone Fluid 100 cSt)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 12, "col": "T"}}, {"inci_name": "MAGNESIUM STEARATE", "pcpc_name": "MAGNESIUM STEARATE", "cas_numbers": ["557-04-0"], "percent_ww": 6.0, "function": "Bonding agent", "is_colorant": false, "raw_material_group": "Raw material 04 (MAGNESIUM STEARATE)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 13, "col": "T"}}, {"inci_name": "SILICA", "pcpc_name": "SILICA", "cas_numbers": ["7631-86-9"], "percent_ww": 6.0, "function": "Filler", "is_colorant": false, "raw_material_group": "Raw material 06 (SILIA LX 7)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 17, "col": "T"}}, {"inci_name": "CI 77891", "pcpc_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": 6.5, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 14 (C47-060)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 32, "col": "T"}}, {"inci_name": "CI 77491", "pcpc_name": "RED IRON OXIDES", "cas_numbers": ["1309-37-1"], "percent_ww": 0.5, "function": "Colorant", "is_colorant": true, "raw_material_group": "Raw material 15 (Quantum® Iron R116)", "source_ref": {"sheet": "12-color eyeshadow-02#", "row": 33, "col": "T"}}]}]}, "jc1_pdf": {"file_name": "jc1_10-2-6700015844_charmiss-matte-all-day-acne-cushion-02_2567.pdf", "detected_layout": "fda_jc1_pdf_text_layer", "parser_mode": "rule_based_geometry", "columns_absent": ["percent_ww", "function"], "warnings": ["แบบ จ.ค.1 จากระบบ อย. ไม่มีคอลัมน์ปริมาณ (%) จึงต้องเก็บ percent_ww = null (ต่างจาก 0)", "ดึงหน้าที่ของสารควบคุมได้จากบล็อกข้อความอิสระ 'รายละเอียดเพิ่มเติม' ด้านล่างตารางเท่านั้น"], "sample_rows": [{"row_no": 1, "inci_name": "WATER", "cas_numbers": ["7732-18-5"], "percent_ww": null, "function": null, "purpose_source": null}, {"row_no": 2, "inci_name": "TITANIUM DIOXIDE", "cas_numbers": ["13463-67-7"], "percent_ww": null, "function": null, "purpose_source": null}, {"row_no": 18, "inci_name": "SALICYLIC ACID", "cas_numbers": ["69-72-7"], "percent_ww": null, "function": "SKIN CONDITIONING", "purpose_source": "รายละเอียดเพิ่มเติม", "requires_percent_from_oem": true}, {"row_no": 21, "inci_name": "POLYMETHYL METHACRYLATE", "cas_numbers": ["9011-14-7"], "percent_ww": null, "function": "FILM FORMERS", "purpose_source": "รายละเอียดเพิ่มเติม"}]}, "hard_cases": [{"id": "pdf_compound_blend", "badge": "Hybrid + ถามโรงงาน (AI ห้ามเดา %)", "level": "warn", "title": "PDF สูตรแล็บที่มีสารผสม (Compound Blend) และฟอนต์เพี้ยน", "files": "formula-1955-Organic-Hand-Cream.pdf / formula-1762-Silky-Cream-Eyeshadow.pdf", "left_raw": [["ไฟล์ / แถว", "ข้อความดิบที่ดึงได้จาก PDF", "ปัญหาที่พบ"], ["formula-1762 (R01)", "Dis!lled Water | Func!on | Chela!ng Agent", "ฟอนต์ฝังไม่สมบูรณ์ ลิเกเจอร์ 'ti' กลายเป็น '!'"], ["formula-1955 (Phase A)", "GelMaker Hydro | xanthan gum, hydroxypropyl guar, sorbitol | 0.50%", "สารผสม 3 ตัวอยู่ในแถวเดียว ไม่บอก % แยกแต่ละสาร"], ["formula-1944 (Phase A)", "Cyclomethicone | Cycomethicone | 3.00%", "สะกดชื่อ INCI ผิด (ตกตัว l)"], ["formula-1955 (Phase A)", "organic cucumis sativus (cucumber) fruit extract | 10.00%", "มีคำว่า 'organic' ปนในชื่อ INCI"]], "right_json": {"parser_mode": "hybrid_rule_then_ai_assist", "status": "needs_brand_confirmation", "ingredients": [{"raw_text": "xanthan gum, hydroxypropyl guar, sorbitol", "trade_name": "GelMaker Hydro", "percent_ww": 0.5, "is_compound_blend": true, "sub_components": [{"inci_name": "XANTHAN GUM", "percent_ww": null}, {"inci_name": "HYDROXYPROPYL GUAR", "percent_ww": null}, {"inci_name": "SORBITOL", "percent_ww": null}], "flags": ["CANNOT_AUTO_SPLIT_BLEND: ต้องขอสัดส่วนย่อยจากผู้ผลิต (หลักเกณฑ์ข้อ 4.3)"]}, {"raw_text": "dis!lled water", "ai_suggested_inci": "WATER", "percent_ww": 76.5, "flags": ["BROKEN_LIGATURE_FIXED_BY_AI: แบรนด์ต้องยืนยัน"]}]}}, {"id": "pdf_no_text_layer", "badge": "Rule-based ทำไม่ได้ → ต้องใช้ Vision AI", "level": "danger", "title": "PDF ที่ไม่มีชั้นข้อความ (Vector Outline / สแกน / รูปถ่าย)", "files": "individual_pink cushion_01_280826_created.pdf (total_chars = 0)", "left_raw": [["คุณสมบัติไฟล์", "ผลที่เครื่องมืออ่าน PDF ปกติ (pymupdf) ได้"], ["จำนวนหน้า", "1 หน้า (Artwork Dieline กล่อง)"], ["จำนวนตัวอักษรใน Text Layer", "0 ตัวอักษร (ตัวหนังสือถูกแปลงเป็นเส้น Vector ทั้งหมด)"], ["ทิศทางข้อความ", "แถบ Ingredients ถูกหมุนแนวตั้ง 90 องศา"], ["ผลของ Rule-based", "ได้ข้อความว่างเปล่า ไม่สามารถแยกแถวหรือคอลัมน์ได้"]], "right_json": {"parser_mode": "vision_ai_required", "status": "not_checked_until_ai_consent", "text_layer_chars": 0, "reason": "NO_TEXT_LAYER_OR_SCANNED_IMAGE", "next_action": ["1. ตรวจว่าแบรนด์ให้ความยินยอมประมวลผลด้วย AI แล้วหรือยัง (ADR-0014)", "2. ส่งภาพความละเอียดสูงให้ Vision AI (Gemini) สกัดร่างตาราง", "3. แสดงผลเป็น Draft พร้อมป้าย 'อ่านด้วย AI' ให้แบรนด์ตรวจและกดยืนยันทุกแถว"]}}, {"id": "unstructured_excel", "badge": "Rule-based ไม่เจอหัวตาราง → Fallback", "level": "danger", "title": "Excel โรงงานที่ไม่มีหัวตารางมาตรฐาน หรือวางตารางซ้อนกันหลายบล็อก", "files": "เคสที่พบบ่อยจาก OEM (ไม่มีคำว่า INCI/CAS/% หรือเขียนภาษาจีนล้วน)", "left_raw": [["สถานการณ์ที่ Rule-based หยุดทำงานทันที", "ทำไมห้ามเดาเอง"], ["ไม่พบคำพ้องหัวตาราง INCI/CAS/% ใน 20 แถวแรก", "ถ้าเดาคอลัมน์ผิดอาจสลับ Trade Name กับ INCI"], ["ตารางซ้อนกันหลายสูตรในชีตเดียวแนวตั้งแบบไม่มีคั่น", "อาจรวมสูตร 2 สินค้าปนกันจนผลรวมเกิน 100%"], ["ไฟล์ติดรหัสผ่าน หรือภาษาจีนล้วนไม่มีชื่อ INCI", "ไม่สามารถแปลชื่อสารเป็น INCI เองโดยไม่เสี่ยงผิดกฎหมาย"]], "right_json": {"parser_mode": "fallback_manual_or_ai", "status": "header_not_detected", "recommended_flow": ["ทางเลือก 1 (ไม่เสียค่า AI / ปลอดภัย 100%): เปิดหน้า Manual Column Mapping ให้แบรนด์คลิกเลือกแถวหัวตารางและคอลัมน์เอง (FR-FML-030)", "ทางเลือก 2 (เมื่อแบรนด์กดยินยอม AI): ส่งเฉพาะโครงสร้างตาราง (ไม่ส่งชื่อแบรนด์/ข้อมูลลับอื่น) ให้ LLM จัดร่างตาม Schema กลาง แล้วให้แบรนด์ยืนยัน"]}}]};
+
+const stage = document.getElementById("case-stage");
+let yiwuShadeIdx = 1; // default to 2-2# nudemood (has 4 duplicate INCI groups!)
+let charmissShadeIdx = 0;
+
+function esc(s) {
+  return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function renderYiwu() {
+  const d = window.DEMO_DATA.yiwu;
+  const s = d.shades[yiwuShadeIdx];
+  const shadeBtns = d.shades.map((sh, i) => {
+    const dupCls = sh.duplicate_inci_flags.length ? " has-dup" : "";
+    const act = i === yiwuShadeIdx ? " active" : "";
+    const tag = sh.duplicate_inci_flags.length ? ` (ซ้ำ ${sh.duplicate_inci_flags.length})` : "";
+    return `<button class="sbtn${act}${dupCls}" onclick="setYiwu(${i})">${esc(sh.shade_code)} ${esc(sh.shade_name)}${tag}</button>`;
+  }).join("");
+
+  const rowsHtml = d.matrix_preview.slice(1).map(r => {
+    const isDup = r[2].includes("ซ้ำ");
+    return `<tr class="${isDup ? "dup" : ""}">${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`;
+  }).join("");
+
+  const outObj = {
+    parser_mode: d.parser_mode,
+    detected_layout: d.detected_layout,
+    extracted_shade: {
+      shade_code: s.shade_code,
+      shade_name: s.shade_name,
+      column_in_excel: s.col_letter,
+      raw_row_count: s.raw_row_count,
+      unique_inci_count: s.unique_inci_count,
+      total_percent: s.total_percent,
+      duplicate_inci_flags: s.duplicate_inci_flags,
+      ingredients_preview: s.ingredients_sample
+    },
+    file_warnings: d.warnings
+  };
+
+  stage.innerHTML = `
+    <div class="note ok">
+      <b>สรุปการวิเคราะห์เคสนี้:</b> ไฟล์เมทริกซ์ 12 สีที่อ้างอิงทั้งแถวและคอลัมน์ <b>เขียน Rule-based แปลงได้ 100% โดยไม่ต้องใช้ AI</b> วิธีตรวจจับคือพบคอลัมน์ <code>w/w%</code> ซ้ำกันหลายคอลัมน์บนแถวหัวตาราง (คอลัมน์ I ถึง T) ระบบจะสืบทอดเซลล์ Merge ของ Raw Material ลงมา แล้วแตกตารางออกเป็น <b>12 สูตรย่อยทันที</b> (ผลรวมทุกเฉด = 100.000% เป๊ะ) พร้อมชี้แถวที่ชื่อ INCI ซ้ำให้แบรนด์ยืนยันก่อนรวมเปอร์เซ็นต์
+    </div>
+    <div class="kpi-row">
+      <div class="kpi"><b>12 เฉด</b><span>แตกจาก 1 ชีตอัตโนมัติ</span></div>
+      <div class="kpi"><b>100.0%</b><span>ผลรวมทุกเฉดตรงเป๊ะ</span></div>
+      <div class="kpi"><b>2 เฉด</b><span>มีสาร INCI ซ้ำหลายแถว (2-1#, 2-2#)</span></div>
+      <div class="kpi"><b>0 บาท</b><span>ไม่เสียค่าเรียก AI</span></div>
+    </div>
+    <div class="split">
+      <div class="card">
+        <div class="card-head"><h3>ต้นฉบับ Excel (ซ้าย): 1 ชีต วาง 12 เฉดแนวนอน</h3><span class="badge b-ok">Rule-based Matrix</span></div>
+        <div class="meta-line">ไฟล์จริง: <code>${esc(d.file_name)}</code> (แสดงบางส่วนของคอลัมน์ I–K และแถวที่มี Merge/ซ้ำ)</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>${d.matrix_preview[0].map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        <div class="note" style="margin-bottom:0">สังเกตแถวสีเหลือง: ในเฉด <b>2-2# nudemood</b> มีชื่อ <b>MICA ซ้ำ 3 แถว</b> (10.0% + 8.54% + 7.2% = 25.74%) และ <b>CI 77891 ซ้ำ 3 แถว</b> เพราะมาจากคนละ Raw Material</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>ผลลัพธ์ Structured Data (ขวา): แตกออกเป็นรายเฉด</h3><span class="badge b-info">เลือกดูทีละเฉดได้</span></div>
+        <div class="shade-bar">${shadeBtns}</div>
+        <pre>${esc(JSON.stringify(outObj, null, 2))}</pre>
+      </div>
+    </div>`;
+}
+
+function renderCharmiss() {
+  const d = window.DEMO_DATA.charmiss;
+  const s = d.shades[charmissShadeIdx];
+  const shadeBtns = d.shades.map((sh, i) =>
+    `<button class="sbtn${i===charmissShadeIdx?" active":""}" onclick="setCharmiss(${i})">${esc(sh.shade_name)} (${sh.row_count} สาร)</button>`
+  ).join("");
+  const rawRows = s.raw_preview.map((r, idx) =>
+    `<tr class="${idx===6?"hl":""}"><td>R${idx+1}</td>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`
+  ).join("");
+  const outObj = {
+    parser_mode: d.parser_mode,
+    detected_layout: d.detected_layout,
+    product_name: d.product_name,
+    manufacturer: d.manufacturer,
+    shade: {
+      shade_name: s.shade_name,
+      source_sheet: s.sheet_name,
+      row_count: s.row_count,
+      colorant_count: s.colorant_count,
+      total_percent: s.total_percent,
+      ingredients_preview: s.ingredients_top
+    }
+  };
+  stage.innerHTML = `
+    <div class="note ok">
+      <b>สรุปการวิเคราะห์เคสนี้:</b> ไฟล์แบบ 1 ชีต = 1 เฉด <b>เขียน Rule-based ได้ 100%</b> จุดที่ต้องระวังและเขียนกฎดักไว้แล้วคือ: (1) หัวตารางไม่ได้อยู่แถว 1 แต่อยู่แถว 7 (ต้องหาจากคำว่า <code>INCI NAME</code>), (2) ชื่อชีตมีช่องว่างต่อท้าย, (3) ช่อง CAS มีหลายค่าคั่นด้วย <code>/</code> และมีค่า <code>N/A</code>, (4) สารสี <code>CI</code> ถูกวางท้ายตารางโดยไม่เรียงตาม %
+    </div>
+    <div class="split">
+      <div class="card">
+        <div class="card-head"><h3>ต้นฉบับ Excel (ซ้าย): แยก 4 ชีต 4 เฉด</h3><span class="badge b-ok">Rule-based Multi-sheet</span></div>
+        <div class="shade-bar">${shadeBtns}</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>แถว</th><th>Col A</th><th>Col B</th><th>Col C</th><th>Col D</th></tr></thead>
+            <tbody>${rawRows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>ผลลัพธ์ Structured Data (ขวา): แปลงเป็นมาตรฐาน</h3><span class="badge b-info">แยก CAS + จัดสี CI ไว้ท้าย</span></div>
+        <pre>${esc(JSON.stringify(outObj, null, 2))}</pre>
+      </div>
+    </div>`;
+}
+
+function renderJc1() {
+  const d = window.DEMO_DATA.jc1_pdf;
+  stage.innerHTML = `
+    <div class="note ok">
+      <b>สรุปการวิเคราะห์เคสนี้:</b> แบบ จ.ค.1 ที่พิมพ์จากระบบ e-submission ของ อย. มีชั้นข้อความครบ <b>โค้ด <code>jc1_pdf.py</code> ใน repo ของคุณอ่านได้อยู่แล้วโดยไม่ใช้ AI</b> แต่ต้องระวังว่าใบ จ.ค.1 ไม่มีคอลัมน์ <code>%</code> จึงต้องตั้งค่า <code>percent_ww: null</code> และแจ้งเตือนให้ขอสูตรจากผู้ผลิตเพิ่มสำหรับสารควบคุม
+    </div>
+    <div class="split">
+      <div class="card">
+        <div class="card-head"><h3>ต้นฉบับ PDF แบบ จ.ค.1 (ซ้าย): ข้อ 10 ไม่มีเส้นตาราง</h3><span class="badge b-ok">Geometry Parser</span></div>
+        <div class="meta-line">ไฟล์จริง: <code>${esc(d.file_name)}</code> (ปิดชื่อผู้ยื่นจริงแล้ว)</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>ตำแหน่งพิกัด x ในหน้า PDF</th><th>ข้อความจริงที่ปรากฏ</th><th>ข้อจำกัด</th></tr></thead>
+            <tbody>
+              <tr><td>x ≈ 79 (ลำดับ) / x &lt; 176 (CAS) / x ≈ 176 (INCI)</td><td><code>1 | 7732-18-5 | WATER</code></td><td>ไม่มีเส้นตาราง (<code>find_tables()</code> ได้ 0) ต้องอ่านจากพิกัด x</td></tr>
+              <tr class="dup"><td>ข้อ 10 แถว 18</td><td><code>18 | 69-72-7 | SALICYLIC ACID</code></td><td>เป็นสารควบคุม แต่ไม่มีคอลัมน์ % ให้ตรวจเพดาน</td></tr>
+              <tr class="hl"><td>บล็อกด้านล่าง "รายละเอียดเพิ่มเติม"</td><td><code>1. SALICYLIC ACID มีวัตถุประสงค์การใช้เป็น SKIN CONDITIONING</code></td><td>ระบบแกะหน้าที่สารจากประโยคนี้แล้วผูกกลับไปที่แถว 18</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>ผลลัพธ์ Structured Data (ขวา)</h3><span class="badge b-warn">percent_ww = null</span></div>
+        <pre>${esc(JSON.stringify(d, null, 2))}</pre>
+      </div>
+    </div>`;
+}
+
+function renderHard() {
+  const blocks = window.DEMO_DATA.hard_cases.map(c => {
+    const bCls = c.level === "danger" ? "b-danger" : "b-warn";
+    const head = c.left_raw[0].map(h => `<th>${esc(h)}</th>`).join("");
+    const body = c.left_raw.slice(1).map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("");
+    return `
+      <div style="margin-bottom:16px">
+        <div class="split">
+          <div class="card">
+            <div class="card-head"><h3>${esc(c.title)}</h3><span class="badge ${bCls}">${esc(c.badge)}</span></div>
+            <div class="meta-line">ตัวอย่างจริง: <code>${esc(c.files)}</code></div>
+            <div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>คำตอบและวิธีจัดการของระบบ (ขวา)</h3><span class="badge b-info">ไม่เดาค่าที่ไม่มีจริง</span></div>
+            <pre>${esc(JSON.stringify(c.right_json, null, 2))}</pre>
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+  stage.innerHTML = blocks;
+}
+
+window.setYiwu = i => { yiwuShadeIdx = i; renderYiwu(); };
+window.setCharmiss = i => { charmissShadeIdx = i; renderCharmiss(); };
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const c = btn.dataset.case;
+    if (c === "yiwu") renderYiwu();
+    else if (c === "charmiss") renderCharmiss();
+    else if (c === "jc1") renderJc1();
+    else renderHard();
+  });
+});
+
+renderYiwu();
+</script>
+</body>
+</html>
