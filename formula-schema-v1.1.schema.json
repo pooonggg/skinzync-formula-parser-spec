@@ -1,0 +1,570 @@
+{
+  "$defs": {
+    "AIMetadata": {
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "location": {
+          "title": "Location",
+          "type": "string"
+        },
+        "prompt_version": {
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "compact_format": {
+          "default": "positional_matrix_v1",
+          "title": "Compact Format",
+          "type": "string"
+        },
+        "input_tokens": {
+          "default": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "default": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "thoughts_tokens": {
+          "default": 0,
+          "title": "Thoughts Tokens",
+          "type": "integer"
+        },
+        "total_tokens": {
+          "default": 0,
+          "title": "Total Tokens",
+          "type": "integer"
+        },
+        "estimated_cost_usd": {
+          "default": 0.0,
+          "title": "Estimated Cost Usd",
+          "type": "number"
+        },
+        "zdr_profile": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "title": "Zdr Profile",
+          "type": "object"
+        }
+      },
+      "required": [
+        "model",
+        "location",
+        "prompt_version"
+      ],
+      "title": "AIMetadata",
+      "type": "object"
+    },
+    "DocumentMeta": {
+      "properties": {
+        "file_name": {
+          "title": "File Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "parsed_ok",
+            "image_only_excel_needs_vision_ai",
+            "unrecognized_needs_manual_or_ai"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "detected_layout": {
+          "enum": [
+            "multi_sheet_standard",
+            "matrix_multi_shade",
+            "mixed",
+            "empty",
+            "unrecognized"
+          ],
+          "title": "Detected Layout",
+          "type": "string"
+        },
+        "parser_mode": {
+          "enum": [
+            "rule_based",
+            "vertex_ai"
+          ],
+          "title": "Parser Mode",
+          "type": "string"
+        },
+        "images_policy": {
+          "enum": [
+            "ignored_by_rule_based",
+            "vision_ai_extracted",
+            "none"
+          ],
+          "title": "Images Policy",
+          "type": "string"
+        },
+        "embedded_images_count": {
+          "default": 0,
+          "title": "Embedded Images Count",
+          "type": "integer"
+        },
+        "product_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Product Name"
+        },
+        "manufacturer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Manufacturer"
+        },
+        "formula_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula Date"
+        },
+        "established_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Established By"
+        },
+        "sku_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sku Number"
+        },
+        "sheet_count": {
+          "title": "Sheet Count",
+          "type": "integer"
+        },
+        "formula_count": {
+          "title": "Formula Count",
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "ai_metadata": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AIMetadata"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "file_name",
+        "status",
+        "detected_layout",
+        "parser_mode",
+        "images_policy",
+        "sheet_count",
+        "formula_count"
+      ],
+      "title": "DocumentMeta",
+      "type": "object"
+    },
+    "DuplicateInciFlag": {
+      "properties": {
+        "inci_name": {
+          "title": "Inci Name",
+          "type": "string"
+        },
+        "occurrences": {
+          "items": {
+            "$ref": "#/$defs/DuplicateOccurrence"
+          },
+          "title": "Occurrences",
+          "type": "array"
+        },
+        "proposed_sum_percent": {
+          "title": "Proposed Sum Percent",
+          "type": "number"
+        },
+        "action_required": {
+          "const": "BRAND_CONFIRM_MERGE",
+          "default": "BRAND_CONFIRM_MERGE",
+          "title": "Action Required",
+          "type": "string"
+        }
+      },
+      "required": [
+        "inci_name",
+        "occurrences",
+        "proposed_sum_percent"
+      ],
+      "title": "DuplicateInciFlag",
+      "type": "object"
+    },
+    "DuplicateOccurrence": {
+      "properties": {
+        "row": {
+          "title": "Row",
+          "type": "integer"
+        },
+        "col": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Col"
+        },
+        "raw_material": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Material"
+        },
+        "percent_ww": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percent Ww"
+        }
+      },
+      "required": [
+        "row"
+      ],
+      "title": "DuplicateOccurrence",
+      "type": "object"
+    },
+    "FormulaSheet": {
+      "properties": {
+        "shade_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shade Code"
+        },
+        "shade_name": {
+          "title": "Shade Name",
+          "type": "string"
+        },
+        "formula_no": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula No"
+        },
+        "source_sheet": {
+          "title": "Source Sheet",
+          "type": "string"
+        },
+        "source_col": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Col"
+        },
+        "row_count": {
+          "title": "Row Count",
+          "type": "integer"
+        },
+        "unique_inci_count": {
+          "title": "Unique Inci Count",
+          "type": "integer"
+        },
+        "colorant_count": {
+          "title": "Colorant Count",
+          "type": "integer"
+        },
+        "total_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Percent"
+        },
+        "sum_status": {
+          "enum": [
+            "ok",
+            "out_of_range",
+            "partial_percent",
+            "no_percent"
+          ],
+          "title": "Sum Status",
+          "type": "string"
+        },
+        "duplicate_inci_flags": {
+          "items": {
+            "$ref": "#/$defs/DuplicateInciFlag"
+          },
+          "title": "Duplicate Inci Flags",
+          "type": "array"
+        },
+        "ingredients": {
+          "items": {
+            "$ref": "#/$defs/IngredientItem"
+          },
+          "title": "Ingredients",
+          "type": "array"
+        }
+      },
+      "required": [
+        "shade_name",
+        "source_sheet",
+        "row_count",
+        "unique_inci_count",
+        "colorant_count",
+        "sum_status"
+      ],
+      "title": "FormulaSheet",
+      "type": "object"
+    },
+    "IngredientItem": {
+      "properties": {
+        "inci_name": {
+          "title": "Inci Name",
+          "type": "string"
+        },
+        "pcpc_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pcpc Name"
+        },
+        "cas_numbers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cas Numbers",
+          "type": "array"
+        },
+        "percent_ww": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percent Ww"
+        },
+        "percent_raw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percent Raw"
+        },
+        "function": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Function"
+        },
+        "is_colorant": {
+          "default": false,
+          "title": "Is Colorant",
+          "type": "boolean"
+        },
+        "ci_no": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ci No"
+        },
+        "ec_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ec Number"
+        },
+        "raw_material_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Material Group"
+        },
+        "source_ref": {
+          "$ref": "#/$defs/SourceRef"
+        }
+      },
+      "required": [
+        "inci_name",
+        "source_ref"
+      ],
+      "title": "IngredientItem",
+      "type": "object"
+    },
+    "SourceRef": {
+      "properties": {
+        "sheet": {
+          "title": "Sheet",
+          "type": "string"
+        },
+        "row": {
+          "title": "Row",
+          "type": "integer"
+        },
+        "col": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Col"
+        }
+      },
+      "required": [
+        "sheet",
+        "row"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "default": "1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "document": {
+      "$ref": "#/$defs/DocumentMeta"
+    },
+    "formulas": {
+      "items": {
+        "$ref": "#/$defs/FormulaSheet"
+      },
+      "title": "Formulas",
+      "type": "array"
+    }
+  },
+  "required": [
+    "document"
+  ],
+  "title": "FormulaDocument",
+  "type": "object"
+}

@@ -1,0 +1,477 @@
+{
+  "$defs": {
+    "AIMetadata": {
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "location": {
+          "title": "Location",
+          "type": "string"
+        },
+        "prompt_version": {
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "compact_format": {
+          "default": "positional_matrix_v1",
+          "title": "Compact Format",
+          "type": "string"
+        },
+        "input_tokens": {
+          "default": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "default": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "thoughts_tokens": {
+          "default": 0,
+          "title": "Thoughts Tokens",
+          "type": "integer"
+        },
+        "total_tokens": {
+          "default": 0,
+          "title": "Total Tokens",
+          "type": "integer"
+        },
+        "estimated_cost_usd": {
+          "default": 0.0,
+          "title": "Estimated Cost Usd",
+          "type": "number"
+        },
+        "zdr_profile": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "title": "Zdr Profile",
+          "type": "object"
+        }
+      },
+      "required": [
+        "model",
+        "location",
+        "prompt_version"
+      ],
+      "title": "AIMetadata",
+      "type": "object"
+    },
+    "LabelClaimFlag": {
+      "properties": {
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "panel": {
+          "default": "unknown",
+          "enum": [
+            "front",
+            "back",
+            "left",
+            "right",
+            "top",
+            "bottom",
+            "flap_or_tab",
+            "insert",
+            "multiple",
+            "unknown"
+          ],
+          "title": "Panel",
+          "type": "string"
+        },
+        "risk_th": {
+          "title": "Risk Th",
+          "type": "string"
+        },
+        "ai_opinion_th": {
+          "title": "Ai Opinion Th",
+          "type": "string"
+        }
+      },
+      "required": [
+        "quote",
+        "category",
+        "risk_th",
+        "ai_opinion_th"
+      ],
+      "title": "LabelClaimFlag",
+      "type": "object"
+    },
+    "LabelFieldExtraction": {
+      "properties": {
+        "field_key": {
+          "title": "Field Key",
+          "type": "string"
+        },
+        "label_th": {
+          "title": "Label Th",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "found",
+            "absent",
+            "unreadable",
+            "unverified"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "language": {
+          "default": "unknown",
+          "enum": [
+            "th",
+            "en",
+            "th+en",
+            "other",
+            "unknown"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "panel": {
+          "default": "unknown",
+          "enum": [
+            "front",
+            "back",
+            "left",
+            "right",
+            "top",
+            "bottom",
+            "flap_or_tab",
+            "insert",
+            "multiple",
+            "unknown"
+          ],
+          "title": "Panel",
+          "type": "string"
+        },
+        "relative_prominence": {
+          "default": "unknown",
+          "enum": [
+            "largest",
+            "large",
+            "normal",
+            "small",
+            "unknown"
+          ],
+          "title": "Relative Prominence",
+          "type": "string"
+        },
+        "confidence": {
+          "default": "medium",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "note_th": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note Th"
+        }
+      },
+      "required": [
+        "field_key",
+        "label_th",
+        "status"
+      ],
+      "title": "LabelFieldExtraction",
+      "type": "object"
+    },
+    "LayoutAndFontAssessment": {
+      "properties": {
+        "product_name_is_largest": {
+          "enum": [
+            "yes",
+            "no",
+            "uncertain",
+            "unreadable"
+          ],
+          "title": "Product Name Is Largest",
+          "type": "string"
+        },
+        "product_name_size_note_th": {
+          "title": "Product Name Size Note Th",
+          "type": "string"
+        },
+        "thai_language_present": {
+          "title": "Thai Language Present",
+          "type": "boolean"
+        },
+        "thai_mandatory_fields_readable": {
+          "enum": [
+            "yes",
+            "partial",
+            "no",
+            "unreadable"
+          ],
+          "title": "Thai Mandatory Fields Readable",
+          "type": "string"
+        },
+        "font_legibility": {
+          "enum": [
+            "clear",
+            "small_or_crowded",
+            "blurry",
+            "unreadable"
+          ],
+          "title": "Font Legibility",
+          "type": "string"
+        },
+        "small_container_exemption_suspected": {
+          "default": false,
+          "title": "Small Container Exemption Suspected",
+          "type": "boolean"
+        },
+        "panels_detected": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Panels Detected",
+          "type": "array"
+        },
+        "layout_notes_th": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Layout Notes Th",
+          "type": "array"
+        }
+      },
+      "required": [
+        "product_name_is_largest",
+        "product_name_size_note_th",
+        "thai_language_present",
+        "thai_mandatory_fields_readable",
+        "font_legibility"
+      ],
+      "title": "LayoutAndFontAssessment",
+      "type": "object"
+    },
+    "LegalRuleResult": {
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "title_th": {
+          "title": "Title Th",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pass_preliminary",
+            "finding",
+            "needs_review",
+            "not_checkable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "legal_basis": {
+          "title": "Legal Basis",
+          "type": "string"
+        },
+        "detail_th": {
+          "title": "Detail Th",
+          "type": "string"
+        },
+        "requires_human_decision": {
+          "default": false,
+          "title": "Requires Human Decision",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rule_id",
+        "title_th",
+        "category",
+        "status",
+        "severity",
+        "legal_basis",
+        "detail_th"
+      ],
+      "title": "LegalRuleResult",
+      "type": "object"
+    },
+    "OriginConsistencyFlag": {
+      "properties": {
+        "marketing_origin_phrases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Marketing Origin Phrases",
+          "type": "array"
+        },
+        "declared_manufacturer_country": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Declared Manufacturer Country"
+        },
+        "is_consistent": {
+          "default": "unknown",
+          "enum": [
+            "consistent",
+            "conflict_suspected",
+            "unknown"
+          ],
+          "title": "Is Consistent",
+          "type": "string"
+        },
+        "note_th": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note Th"
+        }
+      },
+      "title": "OriginConsistencyFlag",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "file_name": {
+      "title": "File Name",
+      "type": "string"
+    },
+    "page_count": {
+      "title": "Page Count",
+      "type": "integer"
+    },
+    "disclaimer_th": {
+      "default": "ผลนี้เป็นการคัดกรองเบื้องต้นเพื่อเตรียมเอกสารและตรวจความครบถ้วนของฉลาก ไม่ใช่คำรับรองว่าผ่าน อย. ทุกข้อสงสัยต้องให้ผู้เชี่ยวชาญหรือเจ้าหน้าที่ตรวจสอบ",
+      "title": "Disclaimer Th",
+      "type": "string"
+    },
+    "fields": {
+      "additionalProperties": {
+        "$ref": "#/$defs/LabelFieldExtraction"
+      },
+      "title": "Fields",
+      "type": "object"
+    },
+    "ingredients_listed": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Ingredients Listed",
+      "type": "array"
+    },
+    "layout_and_font": {
+      "$ref": "#/$defs/LayoutAndFontAssessment"
+    },
+    "origin_consistency": {
+      "$ref": "#/$defs/OriginConsistencyFlag"
+    },
+    "claim_flags": {
+      "items": {
+        "$ref": "#/$defs/LabelClaimFlag"
+      },
+      "title": "Claim Flags",
+      "type": "array"
+    },
+    "rule_checks": {
+      "items": {
+        "$ref": "#/$defs/LegalRuleResult"
+      },
+      "title": "Rule Checks",
+      "type": "array"
+    },
+    "summary_counts": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Summary Counts",
+      "type": "object"
+    },
+    "ai_metadata": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AIMetadata"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "file_name",
+    "page_count",
+    "fields",
+    "layout_and_font",
+    "origin_consistency"
+  ],
+  "title": "LabelAuditDocument",
+  "type": "object"
+}

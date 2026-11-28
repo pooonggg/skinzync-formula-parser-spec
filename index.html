@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Excel Formula Parser — อัปโหลดไฟล์สูตรแยกเป็นรายสูตร + JSON</title>
+<title>Skinzync Formula & Label Extractor — แปลงสูตร Excel และสกัดฉลาก</title>
 <style>
 :root {
   color-scheme: light;
   --bg: #f8fafc; --card: #ffffff; --soft: #f1f5f9; --border: #cbd5e1;
   --text: #0f172a; --muted: #475569; --primary: #1d4ed8; --primary-soft: #eff6ff;
+  --ai: #6d28d9; --ai-soft: #f5f3ff; --ai-bd: #c4b5fd;
   --ok-bg: #f0fdf4; --ok-bd: #86efac; --ok-tx: #14532d;
   --warn-bg: #fffbeb; --warn-bd: #fcd34d; --warn-tx: #78350f;
   --bad-bg: #fef2f2; --bad-bd: #fca5a5; --bad-tx: #7f1d1d;
@@ -25,75 +26,103 @@ body {
   padding: 10px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
 }
 .nav { display: flex; gap: 8px; flex-wrap: wrap; }
-.nav a {
-  text-decoration: none; padding: 6px 12px; border-radius: 7px; font-size: 13.5px; font-weight: 600;
-  color: var(--text); border: 1px solid var(--border); background: var(--soft);
+.nav a, .nav button.nav-btn {
+  text-decoration: none; padding: 7px 13px; border-radius: 8px; font-size: 13.5px; font-weight: 600;
+  color: var(--text); border: 1px solid var(--border); background: var(--soft); cursor: pointer; font-family: inherit;
 }
-.nav a.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-.privacy-pill {
-  font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
-  background: var(--ok-bg); color: var(--ok-tx); border: 1px solid var(--ok-bd);
+.nav a.active, .nav button.nav-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.status-pill {
+  font-size: 12.5px; font-weight: 600; padding: 4px 11px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--soft); color: var(--muted);
 }
-.wrap { max-width: 1320px; margin: 0 auto; padding: 20px 18px 60px; }
-h1 { margin: 0 0 6px; font-size: 22px; }
-h2 { margin: 20px 0 10px; font-size: 17px; }
-h3 { margin: 0 0 8px; font-size: 15px; }
+.status-pill.online { background: var(--ok-bg); color: var(--ok-tx); border-color: var(--ok-bd); }
+.status-pill.offline { background: var(--warn-bg); color: var(--warn-tx); border-color: var(--warn-bd); }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 18px 18px 60px; }
+h1 { margin: 0 0 6px; font-size: 21px; }
+h2 { margin: 0 0 8px; font-size: 17px; }
+h3 { margin: 0 0 6px; font-size: 15px; }
 p { margin: 0 0 10px; }
 .muted { color: var(--muted); font-size: 13.5px; }
 
 .card {
   background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px;
 }
+.io-grid { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .io-grid { grid-template-columns: 1fr; } }
+
+.step-box {
+  background: var(--soft); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+}
+.step-label {
+  display: inline-block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+  color: var(--primary); background: var(--primary-soft); border: 1px solid #bfdbfe; padding: 2px 8px; border-radius: 999px; margin-bottom: 8px;
+}
+.step-label.out { color: var(--ok-tx); background: var(--ok-bg); border-color: var(--ok-bd); }
+
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.mode-card {
+  border: 2px solid var(--border); background: var(--card); border-radius: 10px; padding: 10px 11px;
+  cursor: pointer; text-align: left; font-family: inherit; transition: all .15s;
+}
+.mode-card b { display: block; font-size: 13.5px; color: var(--text); }
+.mode-card span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.mode-card.active-logic { border-color: var(--primary); background: var(--primary-soft); }
+.mode-card.active-ai { border-color: var(--ai); background: var(--ai-soft); }
+
 .dropzone {
-  border: 2px dashed #94a3b8; border-radius: 12px; padding: 28px 18px; text-align: center;
-  background: var(--soft); cursor: pointer; transition: all .15s;
+  border: 2px dashed #94a3b8; border-radius: 12px; padding: 24px 16px; text-align: center;
+  background: var(--card); cursor: pointer; transition: all .15s;
 }
 .dropzone.drag { border-color: var(--primary); background: var(--primary-soft); }
-.dropzone b { display: block; font-size: 16px; margin-bottom: 4px; }
+.dropzone.ai-drag { border-color: var(--ai); background: var(--ai-soft); }
+.dropzone b { display: block; font-size: 15px; margin-bottom: 4px; }
+
 .btn {
   display: inline-block; background: var(--primary); color: #fff; border: 1px solid var(--primary);
-  border-radius: 8px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  border-radius: 8px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit;
 }
+.btn.ai { background: var(--ai); border-color: var(--ai); }
 .btn.sec { background: var(--card); color: var(--text); border-color: var(--border); }
 .btn.sec:hover { border-color: var(--primary); }
 .btn.sm { padding: 5px 10px; font-size: 12.5px; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
 
-.policy-note {
-  margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13.5px;
-  background: var(--primary-soft); border: 1px solid #bfdbfe; color: #1e3a8a;
+.conn-panel {
+  background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px;
 }
-.kpi-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px;
+.conn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.field-grp { flex: 1 1 220px; }
+.field-grp label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+.field-grp input {
+  width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 13.5px; font-family: inherit;
 }
-.kpi {
-  background: var(--soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
-}
-.kpi b { display: block; font-size: 19px; color: var(--text); }
+
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.kpi { background: var(--soft); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.kpi b { display: block; font-size: 18px; color: var(--text); }
 .kpi span { font-size: 12px; color: var(--muted); }
 
-.warn-box {
-  background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn-tx);
-  border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px;
-}
-.bad-box {
-  background: var(--bad-bg); border: 1px solid var(--bad-bd); color: var(--bad-tx);
-  border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px;
-}
+.warn-box { background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn-tx); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; }
+.bad-box { background: var(--bad-bg); border: 1px solid var(--bad-bd); color: var(--bad-tx); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; }
+.info-box { background: var(--primary-soft); border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 13px; }
+.ai-box { background: var(--ai-soft); border: 1px solid var(--ai-bd); color: #4c1d95; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; }
+
 .toolbar {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
   margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
 }
 .mode-tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .mtab {
-  border: none; background: var(--soft); color: var(--text); padding: 8px 16px;
-  font-size: 14px; font-weight: 700; cursor: pointer;
+  border: none; background: var(--soft); color: var(--text); padding: 8px 14px;
+  font-size: 13.5px; font-weight: 700; cursor: pointer; font-family: inherit;
 }
 .mtab.active { background: var(--primary); color: #fff; }
 
 .pill-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .pill {
   background: var(--soft); color: var(--text); border: 1px solid var(--border);
-  border-radius: 7px; padding: 5px 11px; font-size: 13px; cursor: pointer;
+  border-radius: 7px; padding: 5px 11px; font-size: 13px; cursor: pointer; font-family: inherit;
 }
 .pill.active { background: var(--text); color: #fff; border-color: var(--text); font-weight: 600; }
 .pill.dup { border-color: #d97706; background: var(--warn-bg); color: var(--warn-tx); }
@@ -105,77 +134,404 @@ th, td { padding: 7px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; 
 th { background: var(--soft); font-weight: 700; position: sticky; top: 0; white-space: nowrap; }
 tr.dup-row td { background: var(--warn-bg); }
 
-.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .b-ok { background: var(--ok-bg); color: var(--ok-tx); border: 1px solid var(--ok-bd); }
 .b-warn { background: var(--warn-bg); color: var(--warn-tx); border: 1px solid var(--warn-bd); }
 .b-bad { background: var(--bad-bg); color: var(--bad-tx); border: 1px solid var(--bad-bd); }
+.b-ai { background: var(--ai-soft); color: var(--ai); border: 1px solid var(--ai-bd); }
+.b-mute { background: var(--soft); color: var(--muted); border: 1px solid var(--border); }
 
 pre {
   margin: 0; padding: 14px; background: #f8fafc; color: #0f172a;
   border: 1px solid var(--border); border-radius: 8px; overflow: auto; max-height: 540px;
   font-size: 12.5px; line-height: 1.45; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
-.formula-card {
-  border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; background: #fff;
+.formula-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; background: #fff; }
+.empty-output {
+  border: 1px dashed var(--border); border-radius: 10px; padding: 48px 20px; text-align: center; color: var(--muted); background: #fff;
 }
+details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
 .hidden { display: none; }
 </style>
 </head>
 <body>
 <div class="topbar">
   <div class="nav">
-    <a href="index.html" class="active">1. อัปโหลด Excel แปลงสูตรจริง (Live Tool)</a>
-    <a href="guide.html">2. คู่มือเทียบ 5 เคสจริง (Excel / PDF)</a>
+    <button type="button" class="nav-btn active" id="tab-excel-btn" onclick="switchTool('excel')">1. แปลงสูตร Excel</button>
+    <button type="button" class="nav-btn" id="tab-label-btn" onclick="switchTool('label')">2. สกัดและตรวจฉลาก (ใช้ AI)</button>
+    <a href="guide.html">3. คู่มือเทียบ 5 เคสจริง</a>
   </div>
-  <span class="privacy-pill">ประมวลผลในเบราว์เซอร์ 100% — ไม่ส่งไฟล์สูตรออกนอกเครื่อง</span>
+  <div class="top-right">
+    <span class="status-pill offline" id="ai-status-pill">บริการ AI: ยังไม่ได้เชื่อมต่อ</span>
+    <button type="button" class="btn sec sm" onclick="toggleConnPanel()">ตั้งค่าเชื่อมต่อ AI</button>
+  </div>
 </div>
 
 <div class="wrap">
-  <div class="card">
-    <h1>เครื่องมือแปลงไฟล์สูตร Excel เป็นข้อมูลมาตรฐาน (Rule-based 100%)</h1>
-    <p class="muted">รองรับทั้ง <b>Excel แยกชีตละ 1 สี</b> (แบบ Charmiss) และ <b>Excel เมทริกซ์หลายสีในชีตเดียว</b> (แบบ Yiwu 12 สี) ลากไฟล์จริงมาวางเพื่อดูผลลัพธ์ทั้งแบบ <b>ตารางแยกเป็นรายสูตรสำหรับคนอ่าน</b> และ <b>JSON มาตรฐานสำหรับ Developer</b></p>
-
-    <div class="dropzone" id="dropzone">
-      <b>ลากไฟล์ Excel (.xlsx / .xls / .csv) มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</b>
-      <span class="muted">ข้อมูลทุกแถวประมวลผลในเครื่องคุณเท่านั้น ไม่มีการอัปโหลดขึ้นเซิร์ฟเวอร์</span>
-      <div style="margin-top:12px">
-        <button type="button" class="btn" id="pick-btn">เลือกไฟล์ Excel จากเครื่อง</button>
+  <div id="conn-panel" class="conn-panel hidden">
+    <h3 style="margin-bottom:4px">เชื่อมต่อบริการ AI หลังบ้าน (Vertex AI ส่วนตัว)</h3>
+    <p class="muted" style="margin-bottom:10px">หน้าเว็บนี้เป็นสาธารณะและไม่มีรหัสผ่านฝังอยู่ ถ้าเจ้าของระบบเปิดบริการบนเครื่องแล้ว ระบบจะสร้างลิงก์เชื่อมต่ออัตโนมัติ หรือวางลิงก์ Tunnel กับรหัสผ่านชั่วคราวได้ที่นี่</p>
+    <div class="conn-row">
+      <div class="field-grp">
+        <label>Backend URL (เช่น https://xxx.trycloudflare.com หรือ http://127.0.0.1:8787)</label>
+        <input type="text" id="cfg-api-url" placeholder="https://....trycloudflare.com">
       </div>
-      <input type="file" id="file-input" accept=".xlsx,.xls,.csv" class="hidden">
+      <div class="field-grp" style="max-width:260px">
+        <label>Access Key (รหัสชั่วคราวประจำรอบ)</label>
+        <input type="password" id="cfg-api-key" placeholder="วางรหัสที่ได้รับ">
+      </div>
+      <button type="button" class="btn ai" onclick="saveAndPingBackend()">ทดสอบและเชื่อมต่อ</button>
+      <button type="button" class="btn sec" onclick="clearBackendConfig()">ล้างค่า</button>
+    </div>
+    <div id="conn-msg" class="muted" style="margin-top:8px"></div>
+  </div>
+
+  <!-- ==================== TOOL 1: EXCEL FORMULA PARSER ==================== -->
+  <div id="tool-excel">
+    <div class="card" style="padding:14px 18px">
+      <h1 style="margin-bottom:4px">แปลงไฟล์สูตร Excel เป็นข้อมูลมาตรฐาน</h1>
+      <p class="muted" style="margin:0">เลือกฝั่งซ้ายเพื่ออัปโหลดไฟล์และเลือกวิธีประมวลผล (ใช้ Logic ฟรีในเครื่อง หรือใช้ AI บน Vertex AI) แล้วดูผลลัพธ์ตารางและ JSON มาตรฐานที่ฝั่งขวา</p>
     </div>
 
-    <div class="policy-note">
-      <b>นโยบายเรื่องรูปภาพในไฟล์ Excel:</b> โค้ด Rule-based <b>จงใจข้ามรูปภาพที่แปะอยู่ในไฟล์ Excel</b> (เช่น โลโก้หรือรูปสินค้าด้านบนตาราง) และอ่านเฉพาะข้อความในเซลล์เท่านั้น แต่ระบบจะนับจำนวนรูปภาพแทรกแล้วแจ้งเตือนไว้ให้ ถ้าเจอไฟล์ที่โรงงานแปะสูตรเป็นรูปภาพล้วน (ไม่มีตารางข้อความในเซลล์เลย) ระบบจะตีธงทันทีว่าต้องส่ง Vision AI หรือขอไฟล์ตารางจริง
+    <div class="io-grid">
+      <!-- INPUT COLUMN -->
+      <div class="step-box">
+        <span class="step-label">Input · เลือกโหมดและส่งไฟล์สูตร</span>
+        <div class="mode-switch">
+          <button type="button" class="mode-card active-logic" id="btn-mode-logic" onclick="setProcessMode('logic')">
+            <b>ใช้ Logic (ในเครื่อง)</b>
+            <span>ฟรี เร็ว ไม่ส่งไฟล์ออกนอกเบราว์เซอร์</span>
+          </button>
+          <button type="button" class="mode-card" id="btn-mode-ai" onclick="setProcessMode('ai')">
+            <b>ใช้ AI (Vertex AI)</b>
+            <span>สำหรับตารางซับซ้อนหรือรูปภาพใน Excel</span>
+          </button>
+        </div>
+
+        <div id="ai-offline-hint" class="warn-box hidden" style="font-size:12.5px">
+          <b>โหมด AI ยังไม่พร้อมใช้งาน:</b> เจ้าของระบบยังไม่ได้เปิดบริการหลังบ้าน หรือยังไม่ได้กรอกลิงก์เชื่อมต่อ กดปุ่ม <b>ตั้งค่าเชื่อมต่อ AI</b> ด้านบน หรือสลับกลับไปใช้ <b>ใช้ Logic</b> ได้ทันที
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <b>ลากไฟล์ Excel (.xlsx / .xls / .csv) มาวางที่นี่</b>
+          <span class="muted" id="drop-sub">ประมวลผลในเบราว์เซอร์ 100%</span>
+          <div style="margin-top:12px">
+            <button type="button" class="btn" id="pick-btn">เลือกไฟล์สูตรจากเครื่อง</button>
+          </div>
+          <input type="file" id="file-input" accept=".xlsx,.xls,.csv" class="hidden">
+        </div>
+
+        <div id="reprocess-bar" class="hidden" style="margin-top:10px">
+          <button type="button" class="btn sec sm" id="rerun-btn" style="width:100%" onclick="reprocessLastFile()">ประมวลผลไฟล์เดิมซ้ำด้วยโหมดที่เลือก</button>
+        </div>
+
+        <details style="margin-top:12px">
+          <summary>ข้อมูลอ้างอิงเคส (ไม่บังคับ · สำหรับนักพัฒนา)</summary>
+          <div style="margin-top:8px;display:grid;gap:8px">
+            <div class="field-grp">
+              <label>Case ID / เลขเคส</label>
+              <input type="text" id="opt-case-id" placeholder="เช่น CASE-2026-001">
+            </div>
+            <div class="field-grp">
+              <label>บริษัท / แบรนด์เจ้าของสูตร</label>
+              <input type="text" id="opt-company" placeholder="เช่น Charmiss / บริษัทตัวอย่าง">
+            </div>
+          </div>
+        </details>
+
+        <div class="info-box">
+          <b>นโยบายรูปภาพ:</b> โหมด <b>Logic</b> อ่านเฉพาะเซลล์และนับจำนวนภาพแทรกเตือนไว้ ส่วนโหมด <b>ใช้ AI</b> จะส่งภาพแทรกใน Excel ให้ AI อ่านเมื่อไฟล์ไม่มีตารางข้อความ
+        </div>
+      </div>
+
+      <!-- OUTPUT COLUMN -->
+      <div class="step-box" style="background:var(--card)">
+        <span class="step-label out">Output · ตารางสูตรและ JSON มาตรฐาน</span>
+        <div id="excel-loading" class="ai-box hidden">กำลังส่งไฟล์ไปประมวลผลผ่าน Vertex AI (สิงคโปร์)... กรุณารอสักครู่</div>
+        <div id="result-area">
+          <div class="empty-output">
+            <b style="font-size:15px;color:var(--text);display:block;margin-bottom:6px">ยังไม่มีผลลัพธ์</b>
+            อัปโหลดไฟล์สูตรจากช่องฝั่งซ้ายเพื่อดูตารางแยกตามเฉดสี การแจ้งเตือนสารซ้ำ และ JSON มาตรฐาน
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div id="result-area" class="hidden"></div>
+  <!-- ==================== TOOL 2: LABEL / DIELINE AUDIT ==================== -->
+  <div id="tool-label" class="hidden">
+    <div class="card" style="padding:14px 18px">
+      <h1 style="margin-bottom:4px">สกัดข้อมูลและตรวจฉลากเบื้องต้นตามกฎหมาย (ใช้ AI Vision)</h1>
+      <p class="muted" style="margin:0">อัปโหลดไฟล์ Artwork, Dieline PDF หรือภาพถ่ายฉลากเพื่อสกัดรายการบังคับ 11 ข้อ ตรวจภาษาไทย ขนาดความเด่นของชื่อสินค้า แหล่งผลิต และข้อความโฆษณาที่อาจเกินขอบเขตเครื่องสำอาง</p>
+    </div>
+
+    <div class="io-grid">
+      <div class="step-box">
+        <span class="step-label" style="color:var(--ai);background:var(--ai-soft);border-color:var(--ai-bd)">Input · ส่งไฟล์ฉลาก / Dieline</span>
+        <div id="label-offline-hint" class="warn-box hidden" style="font-size:12.5px">
+          <b>ฟีเจอร์นี้ต้องใช้บริการ AI หลังบ้าน:</b> กรุณาให้เจ้าของระบบเปิดบริการ Vertex AI และกดเชื่อมต่อจากลิงก์หรือปุ่ม <b>ตั้งค่าเชื่อมต่อ AI</b> ด้านบนก่อนครับ
+        </div>
+        <div class="dropzone" id="label-dropzone">
+          <b>ลากไฟล์ PDF หรือรูปฉลาก (.pdf / .png / .jpg) มาวางที่นี่</b>
+          <span class="muted">รองรับไฟล์ Dieline ที่ไม่มีชั้นข้อความ</span>
+          <div style="margin-top:12px">
+            <button type="button" class="btn ai" id="label-pick-btn">เลือกไฟล์ฉลาก / PDF</button>
+          </div>
+          <input type="file" id="label-file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" class="hidden">
+        </div>
+        <div class="info-box">
+          <b>ข้อควรทราบทางกฎหมาย:</b> ระบบแยกสถานะ <b>ไม่พบ</b> ออกจาก <b>ภาพอ่านไม่ชัด (unreadable)</b> เสมอ และผลตรวจขนาดตัวอักษรเป็นข้อมูลคัดกรองเบื้องต้น ไม่ใช่คำรับรองว่าผ่าน อย.
+        </div>
+      </div>
+
+      <div class="step-box" style="background:var(--card)">
+        <span class="step-label out">Output · ผลสกัดฉลากและเช็กลิสต์กฎหมาย</span>
+        <div id="label-loading" class="ai-box hidden">กำลังเรนเดอร์ภาพฉลากและให้ Vertex AI ตรวจตามประกาศฯ ฉลาก พ.ศ. 2562...</div>
+        <div id="label-result-area">
+          <div class="empty-output">
+            <b style="font-size:15px;color:var(--text);display:block;margin-bottom:6px">ยังไม่มีผลตรวจฉลาก</b>
+            อัปโหลดไฟล์ PDF หรือภาพฉลากทางซ้าย (เมื่อเชื่อมต่อบริการ AI แล้ว) เพื่อดูผลสกัด 11 รายการบังคับ คำเตือน และ JSON มาตรฐาน
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="parser.js"></script>
 <script>
+let currentTool = "excel";       // "excel" | "label"
+let processMode = "logic";       // "logic" | "ai"
+let lastUploadedFile = null;
 let parsedResult = null;
-let viewMode = "human";   // "human" | "json"
-let humanScope = "single"; // "single" | "all"
+let aiTelemetry = null;
+let viewMode = "human";          // "human" | "json"
+let humanScope = "single";       // "single" | "all"
 let selectedIdx = 0;
 let mergeDupPreview = false;
-let jsonScope = "full";    // "full" | "single"
+let jsonScope = "full";          // "full" | "single"
 
-const dropzone = document.getElementById("dropzone");
-const fileInput = document.getElementById("file-input");
-const pickBtn = document.getElementById("pick-btn");
-const resultArea = document.getElementById("result-area");
+let labelResult = null;
+let labelTelemetry = null;
+let labelViewMode = "rules";     // "rules" | "fields" | "json"
+
+const backendCfg = {
+  url: "",
+  key: "",
+  online: false,
+  info: null,
+};
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
+// --- Auto-connect via ?api=...#key=... (key stays strictly in browser sessionStorage) ---
+function initConnectionFromUrlOrStorage() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+    const apiParam = params.get("api");
+    const keyParam = hashParams.get("key");
+
+    if (apiParam) sessionStorage.setItem("skinzync_api_url", apiParam.replace(/\/+$/, ""));
+    if (keyParam) sessionStorage.setItem("skinzync_api_key", keyParam);
+
+    if (apiParam || keyParam) {
+      const cleanUrl = window.location.pathname + window.location.search.replace(/[?&]api=[^&]+/, "").replace(/^&/, "?");
+      window.history.replaceState(null, "", cleanUrl === window.location.pathname + "?" ? window.location.pathname : cleanUrl);
+    }
+
+    backendCfg.url = (sessionStorage.getItem("skinzync_api_url") || "").replace(/\/+$/, "");
+    backendCfg.key = sessionStorage.getItem("skinzync_api_key") || "";
+    document.getElementById("cfg-api-url").value = backendCfg.url;
+    document.getElementById("cfg-api-key").value = backendCfg.key;
+
+    if (backendCfg.url) {
+      pingBackend();
+    } else {
+      updateConnectionUI();
+    }
+  } catch (_) {
+    updateConnectionUI();
+  }
+}
+
+async function pingBackend() {
+  const pill = document.getElementById("ai-status-pill");
+  const msg = document.getElementById("conn-msg");
+  if (!backendCfg.url) {
+    backendCfg.online = false;
+    updateConnectionUI();
+    return false;
+  }
+  try {
+    const res = await fetch(backendCfg.url + "/health", { method: "GET" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    backendCfg.online = Boolean(data && data.ok);
+    backendCfg.info = data;
+    if (msg) msg.textContent = `เชื่อมต่อสำเร็จ: ${data.model} @ ${data.location} (ใช้ไป ${data.calls_used}/${data.max_calls} ครั้ง)`;
+  } catch (err) {
+    backendCfg.online = false;
+    backendCfg.info = null;
+    if (msg) msg.textContent = "ไม่สามารถเชื่อมต่อบริการหลังบ้านได้ (" + (err.message || "Offline") + ")";
+  }
+  updateConnectionUI();
+  return backendCfg.online;
+}
+
+function updateConnectionUI() {
+  const pill = document.getElementById("ai-status-pill");
+  if (backendCfg.online && backendCfg.info) {
+    pill.textContent = `บริการ AI พร้อมใช้ (${backendCfg.info.model})`;
+    pill.className = "status-pill online";
+  } else if (backendCfg.url) {
+    pill.textContent = "บริการ AI: ออฟไลน์ / ติดต่อไม่ได้";
+    pill.className = "status-pill offline";
+  } else {
+    pill.textContent = "บริการ AI: ยังไม่ได้เปิดเชื่อมต่อ";
+    pill.className = "status-pill offline";
+  }
+  const aiHint = document.getElementById("ai-offline-hint");
+  const lblHint = document.getElementById("label-offline-hint");
+  if (aiHint) aiHint.classList.toggle("hidden", !(processMode === "ai" && !backendCfg.online));
+  if (lblHint) lblHint.classList.toggle("hidden", backendCfg.online);
+}
+
+window.toggleConnPanel = () => {
+  document.getElementById("conn-panel").classList.toggle("hidden");
+};
+window.saveAndPingBackend = async () => {
+  backendCfg.url = document.getElementById("cfg-api-url").value.trim().replace(/\/+$/, "");
+  backendCfg.key = document.getElementById("cfg-api-key").value.trim();
+  sessionStorage.setItem("skinzync_api_url", backendCfg.url);
+  sessionStorage.setItem("skinzync_api_key", backendCfg.key);
+  const ok = await pingBackend();
+  if (ok) document.getElementById("conn-panel").classList.add("hidden");
+};
+window.clearBackendConfig = () => {
+  sessionStorage.removeItem("skinzync_api_url");
+  sessionStorage.removeItem("skinzync_api_key");
+  backendCfg.url = ""; backendCfg.key = ""; backendCfg.online = false; backendCfg.info = null;
+  document.getElementById("cfg-api-url").value = "";
+  document.getElementById("cfg-api-key").value = "";
+  document.getElementById("conn-msg").textContent = "ล้างค่าการเชื่อมต่อแล้ว";
+  updateConnectionUI();
+};
+
+window.switchTool = (tool) => {
+  currentTool = tool;
+  document.getElementById("tool-excel").classList.toggle("hidden", tool !== "excel");
+  document.getElementById("tool-label").classList.toggle("hidden", tool !== "label");
+  document.getElementById("tab-excel-btn").classList.toggle("active", tool === "excel");
+  document.getElementById("tab-label-btn").classList.toggle("active", tool === "label");
+  updateConnectionUI();
+};
+
+window.setProcessMode = (mode) => {
+  processMode = mode;
+  document.getElementById("btn-mode-logic").className = "mode-card" + (mode === "logic" ? " active-logic" : "");
+  document.getElementById("btn-mode-ai").className = "mode-card" + (mode === "ai" ? " active-ai" : "");
+  document.getElementById("drop-sub").textContent = mode === "logic"
+    ? "ประมวลผลในเบราว์เซอร์ 100% (ฟรี)"
+    : "ส่งให้ Vertex AI (สิงคโปร์) ช่วยอ่านและจัดโครงสร้างมาตรฐาน";
+  document.getElementById("pick-btn").className = mode === "ai" ? "btn ai" : "btn";
+  updateConnectionUI();
+};
+
+// --- Excel Handling ---
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("file-input");
+const pickBtn = document.getElementById("pick-btn");
+const resultArea = document.getElementById("result-area");
+
+async function handleExcelFile(file) {
+  if (!file) return;
+  lastUploadedFile = file;
+  document.getElementById("reprocess-bar").classList.remove("hidden");
+  aiTelemetry = null;
+
+  if (processMode === "logic") {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        parsedResult = window.FormulaExcelParser.parseExcelArrayBuffer(e.target.result, file.name, window.XLSX);
+        const caseId = document.getElementById("opt-case-id").value.trim();
+        const comp = document.getElementById("opt-company").value.trim();
+        if (caseId || comp) {
+          parsedResult.case_ref = { case_id: caseId || null, company_name: comp || null };
+        }
+        selectedIdx = 0;
+        mergeDupPreview = false;
+        renderExcelResult();
+      } catch (err) {
+        resultArea.innerHTML = `<div class="bad-box"><b>อ่านไฟล์ไม่สำเร็จ:</b> ${esc(err.message || err)}</div>`;
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    return;
+  }
+
+  // AI Mode via Vertex AI bridge
+  if (!backendCfg.url || !backendCfg.key) {
+    document.getElementById("conn-panel").classList.remove("hidden");
+    resultArea.innerHTML = `<div class="warn-box"><b>ยังไม่ได้เชื่อมต่อบริการ AI:</b> กรุณากรอก Backend URL และ Access Key ด้านบน หรือสลับกลับไปใช้ <b>ใช้ Logic</b></div>`;
+    return;
+  }
+
+  const loadingEl = document.getElementById("excel-loading");
+  loadingEl.classList.remove("hidden");
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    const caseId = document.getElementById("opt-case-id").value.trim();
+    const comp = document.getElementById("opt-company").value.trim();
+    if (caseId) fd.append("case_id", caseId);
+    if (comp) fd.append("company_name", comp);
+
+    const res = await fetch(backendCfg.url + "/api/v1/formula/extract", {
+      method: "POST",
+      headers: { "X-Access-Key": backendCfg.key },
+      body: fd,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "HTTP " + res.status);
+    aiTelemetry = data.telemetry || null;
+    delete data.telemetry;
+    parsedResult = data;
+    selectedIdx = 0;
+    mergeDupPreview = false;
+    pingBackend();
+    renderExcelResult();
+  } catch (err) {
+    resultArea.innerHTML = `<div class="bad-box"><b>เรียกใช้ AI ไม่สำเร็จ:</b> ${esc(err.message || err)}</div>`;
+  } finally {
+    loadingEl.classList.add("hidden");
+  }
+}
+
+window.reprocessLastFile = () => {
+  if (lastUploadedFile) handleExcelFile(lastUploadedFile);
+};
+
+pickBtn.addEventListener("click", (e) => { e.stopPropagation(); fileInput.click(); });
+dropzone.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", (e) => handleExcelFile(e.target.files[0]));
+dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add(processMode === "ai" ? "ai-drag" : "drag"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag", "ai-drag"));
+dropzone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropzone.classList.remove("drag", "ai-drag");
+  if (e.dataTransfer.files.length) handleExcelFile(e.dataTransfer.files[0]);
+});
+
 function layoutThai(l) {
-  if (l === "matrix_multi_shade") return "เมทริกซ์ 2 มิติ (หลายสีในชีตเดียว)";
-  if (l === "multi_sheet_standard") return "แยกชีตมาตรฐาน (1 ชีต = 1 สูตร)";
+  if (l === "matrix_multi_shade") return "เมทริกซ์ 2 มิติ (หลายสี)";
+  if (l === "multi_sheet_standard") return "แยกชีตละ 1 สูตร";
   if (l === "mixed") return "หลายรูปแบบปนกัน";
-  return "ไม่รู้จักโครงสร้าง (ต้องจับคู่คอลัมน์เองหรือใช้ AI)";
+  return "ไม่รู้จักโครงสร้าง";
 }
 
 function sumBadge(fm) {
@@ -185,45 +541,24 @@ function sumBadge(fm) {
   return `<span class="badge b-warn">ไม่มีคอลัมน์ %</span>`;
 }
 
-function handleFile(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      parsedResult = window.FormulaExcelParser.parseExcelArrayBuffer(e.target.result, file.name, window.XLSX);
-      selectedIdx = 0;
-      mergeDupPreview = false;
-      renderResult();
-    } catch (err) {
-      resultArea.classList.remove("hidden");
-      resultArea.innerHTML = `<div class="bad-box"><b>อ่านไฟล์ไม่สำเร็จ:</b> ${esc(err.message || err)}</div>`;
-    }
-  };
-  reader.readAsArrayBuffer(file);
+function getMergedIngredients(fm) {
+  if (window.FormulaExcelParser && window.FormulaExcelParser.getMergedIngredients) {
+    return window.FormulaExcelParser.getMergedIngredients(fm);
+  }
+  return fm.ingredients;
 }
 
-pickBtn.addEventListener("click", (e) => { e.stopPropagation(); fileInput.click(); });
-dropzone.addEventListener("click", () => fileInput.click());
-fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
-dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("drag"); });
-dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
-dropzone.addEventListener("drop", (e) => {
-  e.preventDefault();
-  dropzone.classList.remove("drag");
-  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-});
-
 function renderFormulaTable(fm, idx) {
-  const dupSet = new Set(fm.duplicate_inci_flags.map(d => d.inci_name));
-  const rows = (mergeDupPreview && fm.duplicate_inci_flags.length)
-    ? window.FormulaExcelParser.getMergedIngredients(fm)
+  const dupSet = new Set((fm.duplicate_inci_flags || []).map(d => d.inci_name));
+  const rows = (mergeDupPreview && (fm.duplicate_inci_flags || []).length)
+    ? getMergedIngredients(fm)
     : fm.ingredients;
 
-  const dupBox = fm.duplicate_inci_flags.length ? `
+  const dupBox = (fm.duplicate_inci_flags || []).length ? `
     <div class="warn-box">
       <b>พบชื่อ INCI ซ้ำในสูตรนี้ ${fm.duplicate_inci_flags.length} สาร</b> (ระบบไม่รวมเองอัตโนมัติจนกว่าแบรนด์จะยืนยัน):
       <ul style="margin:5px 0 0;padding-left:18px">
-        ${fm.duplicate_inci_flags.map(d => `<li><b>${esc(d.inci_name)}</b> โผล่ ${d.occurrences.length} แถว (${d.occurrences.map(o => `แถว ${o.row}: ${o.percent_ww}%`).join(" + ")}) → ยอดรวมที่เสนอ <b>${d.proposed_sum_percent}%</b></li>`).join("")}
+        ${fm.duplicate_inci_flags.map(d => `<li><b>${esc(d.inci_name)}</b> โผล่ ${d.occurrences.length} แถว (${d.occurrences.map(o => `แถว ${o.row}: ${o.percent_ww}%`).join(" + ")}) — ยอดรวมที่เสนอ <b>${d.proposed_sum_percent}%</b></li>`).join("")}
       </ul>
     </div>` : "";
 
@@ -233,7 +568,7 @@ function renderFormulaTable(fm, idx) {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
         <div>
           <h3 style="margin:0">สูตรที่ ${idx + 1}: ${esc(label)}</h3>
-          <span class="muted">จากชีต "${esc(fm.source_sheet)}"${fm.source_col ? " · คอลัมน์ " + esc(fm.source_col) : ""} · ทั้งหมด ${rows.length} แถว (${fm.colorant_count} สี CI)</span>
+          <span class="muted">ชีต "${esc(fm.source_sheet)}"${fm.source_col ? " · คอลัมน์ " + esc(fm.source_col) : ""} · ${rows.length} แถว (${fm.colorant_count} สี CI)</span>
         </div>
         <div>${sumBadge(fm)}</div>
       </div>
@@ -243,7 +578,7 @@ function renderFormulaTable(fm, idx) {
           <thead>
             <tr>
               <th>#</th>
-              <th>INCI Name (มาตรฐานตัวพิมพ์ใหญ่)</th>
+              <th>INCI Name</th>
               <th>CAS Number</th>
               <th>% w/w</th>
               <th>หน้าที่</th>
@@ -256,11 +591,11 @@ function renderFormulaTable(fm, idx) {
               <tr class="${(!mergeDupPreview && dupSet.has(r.inci_name)) ? "dup-row" : ""}">
                 <td>${i + 1}</td>
                 <td><b>${esc(r.inci_name)}</b> ${(!mergeDupPreview && dupSet.has(r.inci_name)) ? '<span class="badge b-warn">ซ้ำ</span>' : ""}</td>
-                <td>${r.cas_numbers.length ? esc(r.cas_numbers.join(", ")) : '<span class="muted">—</span>'}</td>
-                <td><b>${r.percent_ww != null ? r.percent_ww + "%" : "null"}</b></td>
+                <td>${(r.cas_numbers || []).length ? esc(r.cas_numbers.join(", ")) : '<span class="muted">—</span>'}</td>
+                <td><b>${r.percent_ww != null ? r.percent_ww + "%" : (r.percent_raw ? esc(r.percent_raw) : "null")}</b></td>
                 <td>${esc(r.function || "—")}</td>
-                <td>${r.is_colorant ? '<span class="badge b-warn">สี CI (วางท้าย)</span>' : '<span class="badge b-ok">สารหลัก</span>'}</td>
-                <td class="muted">${r.raw_material_group ? esc(r.raw_material_group) + "<br>" : ""}${r.merged_from_rows ? "รวมจากแถว " + r.merged_from_rows.join(", ") : "แถว " + r.source_ref.row + " คอลัมน์ " + r.source_ref.col}</td>
+                <td>${r.is_colorant ? '<span class="badge b-warn">สี CI</span>' : '<span class="badge b-ok">สารหลัก</span>'}</td>
+                <td class="muted">${r.raw_material_group ? esc(r.raw_material_group) + "<br>" : ""}${r.merged_from_rows ? "รวมจากแถว " + r.merged_from_rows.join(", ") : "แถว " + (r.source_ref ? r.source_ref.row : "-") + (r.source_ref && r.source_ref.col ? " คอลัมน์ " + r.source_ref.col : "")}</td>
               </tr>`).join("")}
           </tbody>
         </table>
@@ -268,14 +603,23 @@ function renderFormulaTable(fm, idx) {
     </div>`;
 }
 
-function renderResult() {
+function renderExcelResult() {
   if (!parsedResult) return;
-  resultArea.classList.remove("hidden");
   const doc = parsedResult.document;
-  const fms = parsedResult.formulas;
-  const dupFormulaCount = fms.filter(f => f.duplicate_inci_flags.length > 0).length;
+  const fms = parsedResult.formulas || [];
+  const dupFormulaCount = fms.filter(f => (f.duplicate_inci_flags || []).length > 0).length;
+  const isAi = doc.parser_mode === "vertex_ai";
 
-  const warningsHtml = doc.warnings.length ? `
+  const modeBadge = isAi
+    ? `<span class="badge b-ai">ประมวลผลด้วย AI · ${esc(doc.ai_metadata ? doc.ai_metadata.model : "Vertex AI")} (${esc(doc.ai_metadata ? doc.ai_metadata.location : "asia-southeast1")})</span>`
+    : `<span class="badge b-ok">ประมวลผลด้วย Logic (ในเครื่อง)</span>`;
+
+  const aiBanner = (isAi && aiTelemetry) ? `
+    <div class="ai-box">
+      <b>ข้อมูลการใช้ AI:</b> Input ${aiTelemetry.input_tokens} tokens · Output ${aiTelemetry.output_tokens} tokens · ลดขนาด JSON ระหว่างส่งได้ <b>${aiTelemetry.output_char_savings_pct}%</b> · ประมาณการค่าใช้จ่าย <b>${aiTelemetry.estimated_cost_thb} บาท</b> (ไม่นำข้อมูลไปเทรนและปิด Cache แล้ว)
+    </div>` : "";
+
+  const warningsHtml = (doc.warnings || []).length ? `
     <div class="${doc.formula_count === 0 ? "bad-box" : "warn-box"}">
       <b>แจ้งเตือนระดับไฟล์:</b>
       <ul style="margin:5px 0 0;padding-left:18px">
@@ -285,10 +629,10 @@ function renderResult() {
 
   let bodyHtml = "";
   if (doc.formula_count === 0) {
-    bodyHtml = `<div class="bad-box"><b>ไม่สามารถแตกสูตรด้วย Rule-based ได้</b> — ดูรายละเอียดใน JSON หรือแจ้งเตือนด้านบน แล้วสลับไปใช้ Manual Column Mapping หรือส่ง Vision AI</div>`;
+    bodyHtml = `<div class="bad-box"><b>ยังไม่สามารถแตกสูตรได้</b> — หากกำลังใช้โหมด Logic ลองสลับเป็นโหมด <b>ใช้ AI</b> ทางซ้ายเพื่อให้ช่วยอ่านตารางหรือรูปภาพในไฟล์</div>`;
   } else if (viewMode === "human") {
     const pills = fms.map((fm, i) => {
-      const hasDup = fm.duplicate_inci_flags.length > 0;
+      const hasDup = (fm.duplicate_inci_flags || []).length > 0;
       const act = (humanScope === "single" && i === selectedIdx) ? " active" : "";
       const dupCls = hasDup ? " dup" : "";
       const txt = `${i + 1}. ${fm.shade_code ? fm.shade_code + " " : ""}${fm.shade_name} (${fm.total_percent ?? "?"}%)${hasDup ? " ⚠" : ""}`;
@@ -303,7 +647,7 @@ function renderResult() {
         ${dupFormulaCount > 0 ? `
           <label style="font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;background:var(--warn-bg);border:1px solid var(--warn-bd);padding:4px 10px;border-radius:7px;color:var(--warn-tx)">
             <input type="checkbox" ${mergeDupPreview ? "checked" : ""} onchange="toggleMerge(this.checked)">
-            พรีวิวถ้ารวมแถวสาร INCI ซ้ำเข้าด้วยกัน (รวม % ให้ดู)
+            พรีวิวถ้ารวมแถวสาร INCI ซ้ำเข้าด้วยกัน
           </label>` : ""}
       </div>`;
 
@@ -321,58 +665,217 @@ function renderResult() {
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
         <button class="btn sec sm" onclick="setJsonScope('full')" style="${jsonScope==='full'?'border-color:var(--primary);color:var(--primary)':''}">JSON ทั้งไฟล์ (${fms.length} สูตร)</button>
         <button class="btn sec sm" onclick="setJsonScope('single')" style="${jsonScope==='single'?'border-color:var(--primary);color:var(--primary)':''}">JSON เฉพาะสูตรที่ ${selectedIdx + 1}</button>
-        <button class="btn sm" onclick="copyJson()">Copy JSON</button>
-        <button class="btn sec sm" onclick="downloadJson()">Download .json</button>
+        <button class="btn sm" onclick="copyJson('json-pre','copy-msg')">Copy JSON</button>
+        <button class="btn sec sm" onclick="downloadJson('json-pre', '${esc((doc.file_name || "formula").replace(/\.[^.]+$/, "") + ".parsed.json")}')">Download .json</button>
         <span id="copy-msg" class="muted"></span>
       </div>
       <pre id="json-pre">${esc(jsonStr)}</pre>`;
   }
 
   resultArea.innerHTML = `
-    <div class="card">
-      <div class="toolbar">
-        <div>
-          <h2 style="margin:0">ผลลัพธ์จากไฟล์: ${esc(doc.file_name)}</h2>
-          <span class="muted">${doc.product_name ? "สินค้า: " + esc(doc.product_name) + " · " : ""}${doc.manufacturer ? "ผู้ผลิต: " + esc(doc.manufacturer) : ""}</span>
-        </div>
-        <div class="mode-tabs">
-          <button class="mtab ${viewMode==='human'?'active':''}" onclick="setViewMode('human')">1. ตารางแยกสูตร (สำหรับคนอ่าน)</button>
-          <button class="mtab ${viewMode==='json'?'active':''}" onclick="setViewMode('json')">2. JSON กลาง (สำหรับ Developer)</button>
-        </div>
+    <div class="toolbar">
+      <div>
+        <h2 style="margin:0 0 4px">${esc(doc.file_name)} ${modeBadge}</h2>
+        <span class="muted">${doc.product_name ? "สินค้า: " + esc(doc.product_name) + " · " : ""}${doc.manufacturer ? "ผู้ผลิต: " + esc(doc.manufacturer) : ""}</span>
       </div>
-
-      <div class="kpi-grid">
-        <div class="kpi"><b>${doc.formula_count} สูตร</b><span>แตกออกมาจาก ${doc.sheet_count} ชีต</span></div>
-        <div class="kpi"><b>${esc(layoutThai(doc.detected_layout))}</b><span>รูปแบบไฟล์ที่ตรวจเจอ</span></div>
-        <div class="kpi"><b>${dupFormulaCount} สูตร</b><span>ที่พบชื่อสาร INCI ซ้ำ</span></div>
-        <div class="kpi"><b>${doc.embedded_images_count} รูป</b><span>ภาพแทรกใน Excel (ข้ามไม่ใช้)</span></div>
+      <div class="mode-tabs">
+        <button class="mtab ${viewMode==='human'?'active':''}" onclick="setViewMode('human')">ตารางสำหรับคนอ่าน</button>
+        <button class="mtab ${viewMode==='json'?'active':''}" onclick="setViewMode('json')">JSON มาตรฐาน</button>
       </div>
+    </div>
 
-      ${warningsHtml}
-      ${bodyHtml}
-    </div>`;
+    <div class="kpi-grid">
+      <div class="kpi"><b>${doc.formula_count} สูตร</b><span>จาก ${doc.sheet_count} ชีต</span></div>
+      <div class="kpi"><b>${esc(layoutThai(doc.detected_layout))}</b><span>รูปแบบตาราง</span></div>
+      <div class="kpi"><b>${dupFormulaCount} สูตร</b><span>พบสาร INCI ซ้ำ</span></div>
+      <div class="kpi"><b>${doc.embedded_images_count} รูป</b><span>ภาพแทรกในไฟล์</span></div>
+    </div>
+
+    ${aiBanner}
+    ${warningsHtml}
+    ${bodyHtml}`;
 }
 
-window.setViewMode = m => { viewMode = m; renderResult(); };
-window.setHumanScope = s => { humanScope = s; renderResult(); };
-window.selectFormula = i => { selectedIdx = i; humanScope = "single"; renderResult(); };
-window.toggleMerge = v => { mergeDupPreview = v; renderResult(); };
-window.setJsonScope = s => { jsonScope = s; renderResult(); };
-window.copyJson = () => {
-  const txt = document.getElementById("json-pre").textContent;
+window.setViewMode = m => { viewMode = m; renderExcelResult(); };
+window.setHumanScope = s => { humanScope = s; renderExcelResult(); };
+window.selectFormula = i => { selectedIdx = i; humanScope = "single"; renderExcelResult(); };
+window.toggleMerge = v => { mergeDupPreview = v; renderExcelResult(); };
+window.setJsonScope = s => { jsonScope = s; renderExcelResult(); };
+
+// --- Label Extraction Handling ---
+const labelDropzone = document.getElementById("label-dropzone");
+const labelFileInput = document.getElementById("label-file-input");
+const labelPickBtn = document.getElementById("label-pick-btn");
+const labelResultArea = document.getElementById("label-result-area");
+
+async function handleLabelFile(file) {
+  if (!file) return;
+  if (!backendCfg.url || !backendCfg.key) {
+    document.getElementById("conn-panel").classList.remove("hidden");
+    labelResultArea.innerHTML = `<div class="warn-box"><b>ยังไม่ได้เชื่อมต่อบริการ AI:</b> กรุณาเปิดบริการหลังบ้านและกรอก Backend URL กับ Access Key ด้านบนก่อนครับ</div>`;
+    return;
+  }
+  const loading = document.getElementById("label-loading");
+  loading.classList.remove("hidden");
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(backendCfg.url + "/api/v1/label/extract", {
+      method: "POST",
+      headers: { "X-Access-Key": backendCfg.key },
+      body: fd,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "HTTP " + res.status);
+    labelTelemetry = data.telemetry || null;
+    delete data.telemetry;
+    labelResult = data;
+    pingBackend();
+    renderLabelResult();
+  } catch (err) {
+    labelResultArea.innerHTML = `<div class="bad-box"><b>ตรวจฉลากไม่สำเร็จ:</b> ${esc(err.message || err)}</div>`;
+  } finally {
+    loading.classList.add("hidden");
+  }
+}
+
+labelPickBtn.addEventListener("click", (e) => { e.stopPropagation(); labelFileInput.click(); });
+labelDropzone.addEventListener("click", () => labelFileInput.click());
+labelFileInput.addEventListener("change", (e) => handleLabelFile(e.target.files[0]));
+labelDropzone.addEventListener("dragover", (e) => { e.preventDefault(); labelDropzone.classList.add("ai-drag"); });
+labelDropzone.addEventListener("dragleave", () => labelDropzone.classList.remove("ai-drag"));
+labelDropzone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  labelDropzone.classList.remove("ai-drag");
+  if (e.dataTransfer.files.length) handleLabelFile(e.dataTransfer.files[0]);
+});
+
+function ruleStatusBadge(st) {
+  if (st === "pass_preliminary") return '<span class="badge b-ok">พบเบื้องต้น</span>';
+  if (st === "finding") return '<span class="badge b-bad">พบข้อสงสัย / ขาด</span>';
+  if (st === "needs_review") return '<span class="badge b-warn">ต้องให้คนตรวจ</span>';
+  return '<span class="badge b-mute">ตรวจจากภาพไม่ได้</span>';
+}
+
+function fieldStatusBadge(st) {
+  if (st === "found") return '<span class="badge b-ok">พบ (found)</span>';
+  if (st === "absent") return '<span class="badge b-bad">ไม่พบ (absent)</span>';
+  if (st === "unreadable") return '<span class="badge b-warn">อ่านไม่ชัด (unreadable)</span>';
+  return '<span class="badge b-mute">รอตรวจเพิ่ม (unverified)</span>';
+}
+
+function renderLabelResult() {
+  if (!labelResult) return;
+  const d = labelResult;
+  const sc = d.summary_counts || {};
+  const lay = d.layout_and_font || {};
+  const org = d.origin_consistency || {};
+
+  const aiBanner = labelTelemetry ? `
+    <div class="ai-box">
+      <b>ข้อมูลการใช้ AI Vision:</b> เรนเดอร์ ${labelTelemetry.rendered_pages} หน้า · Input ${labelTelemetry.input_tokens} tokens · Output ${labelTelemetry.output_tokens} tokens · ประมาณการค่าใช้จ่าย <b>${labelTelemetry.estimated_cost_thb} บาท</b>
+    </div>` : "";
+
+  let body = "";
+  if (labelViewMode === "rules") {
+    body = `
+      <div class="formula-card">
+        <h3>การประเมินขนาดตัวอักษร เลย์เอาต์ และความสอดคล้องแหล่งผลิต</h3>
+        <p style="margin:6px 0"><b>ชื่อสินค้าใหญ่กว่าข้อความอื่น:</b> ${esc(lay.product_name_is_largest)} — ${esc(lay.product_name_size_note_th)}</p>
+        <p style="margin:6px 0"><b>ภาษาไทยและความคมชัด:</b> พบภาษาไทย=${lay.thai_language_present ? "ใช่" : "ไม่พบ"} · ข้อความบังคับอ่านได้=${esc(lay.thai_mandatory_fields_readable)} · ความคมชัด=${esc(lay.font_legibility)}</p>
+        <p style="margin:6px 0"><b>แหล่งผลิตเทียบคำอ้างหน้ากล่อง (FR-ART-006):</b> ${esc(org.is_consistent)} ${org.note_th ? "— " + esc(org.note_th) : ""}</p>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>รหัสกฎ</th><th>รายการตามกฎหมาย</th><th>ผลคัดกรอง</th><th>รายละเอียดและอ้างอิง</th></tr></thead>
+          <tbody>
+            ${(d.rule_checks || []).map(r => `
+              <tr>
+                <td><b>${esc(r.rule_id)}</b></td>
+                <td>${esc(r.title_th)}<br><span class="muted">${esc(r.legal_basis)}</span></td>
+                <td>${ruleStatusBadge(r.status)}</td>
+                <td>${esc(r.detail_th)}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  } else if (labelViewMode === "fields") {
+    const fieldRows = Object.values(d.fields || {});
+    body = `
+      <div class="tbl-wrap" style="margin-bottom:14px">
+        <table>
+          <thead><tr><th>หัวข้อ</th><th>สถานะ</th><th>ข้อความที่อ่านได้</th><th>ด้าน / ความเด่น</th><th>หมายเหตุ</th></tr></thead>
+          <tbody>
+            ${fieldRows.map(f => `
+              <tr>
+                <td><b>${esc(f.label_th)}</b><br><span class="muted">${esc(f.field_key)}</span></td>
+                <td>${fieldStatusBadge(f.status)}</td>
+                <td>${f.value ? esc(f.value) : '<span class="muted">—</span>'}</td>
+                <td>${esc(f.panel)} / ${esc(f.relative_prominence)}</td>
+                <td class="muted">${esc(f.note_th || "—")}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+      ${(d.claim_flags || []).length ? `
+        <div class="warn-box">
+          <b>ข้อความโฆษณา / Claim ที่ต้องให้ผู้เชี่ยวชาญตรวจ (${d.claim_flags.length} จุด):</b>
+          <ul style="margin:6px 0 0;padding-left:18px">
+            ${d.claim_flags.map(c => `<li>"<b>${esc(c.quote)}</b>" [${esc(c.category)} · ${esc(c.panel)}] — ${esc(c.ai_opinion_th)}</li>`).join("")}
+          </ul>
+        </div>` : ""}`;
+  } else {
+    const jsonStr = JSON.stringify(d, null, 2);
+    body = `
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+        <button class="btn sm" onclick="copyJson('label-json-pre','label-copy-msg')">Copy JSON</button>
+        <button class="btn sec sm" onclick="downloadJson('label-json-pre','${esc((d.file_name || "label").replace(/\.[^.]+$/, "") + ".label-audit.json")}')">Download .json</button>
+        <span id="label-copy-msg" class="muted"></span>
+      </div>
+      <pre id="label-json-pre">${esc(jsonStr)}</pre>`;
+  }
+
+  labelResultArea.innerHTML = `
+    <div class="toolbar">
+      <div>
+        <h2 style="margin:0 0 4px">${esc(d.file_name)} <span class="badge b-ai">AI Vision · ${d.page_count} หน้า</span></h2>
+        <span class="muted">${esc(d.disclaimer_th)}</span>
+      </div>
+      <div class="mode-tabs">
+        <button class="mtab ${labelViewMode==='rules'?'active':''}" onclick="setLabelView('rules')">1. เช็กลิสต์กฎหมาย</button>
+        <button class="mtab ${labelViewMode==='fields'?'active':''}" onclick="setLabelView('fields')">2. ข้อมูลที่สกัดได้</button>
+        <button class="mtab ${labelViewMode==='json'?'active':''}" onclick="setLabelView('json')">3. JSON มาตรฐาน</button>
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi"><b>${sc.pass_preliminary ?? 0} ข้อ</b><span>พบเบื้องต้น</span></div>
+      <div class="kpi"><b>${sc.finding ?? 0} ข้อ</b><span>ขาดหรือขัดแย้ง</span></div>
+      <div class="kpi"><b>${sc.needs_review ?? 0} ข้อ</b><span>ต้องให้คนตรวจ</span></div>
+      <div class="kpi"><b>${sc.claim_flags ?? 0} จุด</b><span>คำโฆษณาที่ต้องระวัง</span></div>
+    </div>
+    ${aiBanner}
+    ${body}`;
+}
+
+window.setLabelView = m => { labelViewMode = m; renderLabelResult(); };
+
+window.copyJson = (preId, msgId) => {
+  const txt = document.getElementById(preId).textContent;
   navigator.clipboard.writeText(txt).then(() => {
-    const m = document.getElementById("copy-msg");
+    const m = document.getElementById(msgId);
     if (m) m.textContent = "คัดลอก JSON แล้ว!";
   });
 };
-window.downloadJson = () => {
-  const txt = document.getElementById("json-pre").textContent;
+window.downloadJson = (preId, fname) => {
+  const txt = document.getElementById(preId).textContent;
   const blob = new Blob([txt], { type: "application/json;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = (parsedResult.document.file_name || "formula").replace(/\.[^.]+$/, "") + ".parsed.json";
+  a.download = fname;
   a.click();
 };
+
+initConnectionFromUrlOrStorage();
 </script>
 </body>
 </html>
