@@ -55,13 +55,13 @@
   function parsePercent(val) {
     if (val == null || val === "") return null;
     if (typeof val === "number" && !Number.isNaN(val)) {
-      return Math.round(val * 1e6) / 1e6;
+      return Math.round(val * 1e9) / 1e9;
     }
     const s = String(val).trim().replace(/,/g, ".");
-    const m = s.match(/-?\d+(?:\.\d+)?/);
+    const m = s.match(/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/);
     if (!m) return null;
     const num = parseFloat(m[0]);
-    return Number.isNaN(num) ? null : Math.round(num * 1e6) / 1e6;
+    return Number.isNaN(num) ? null : Math.round(num * 1e9) / 1e9;
   }
 
   function colLetter(idx) {
@@ -93,7 +93,8 @@
             if (c < 32 || c > 126) break;
             name += String.fromCharCode(c);
           }
-          if (name.length > 9) found.add(name);
+          const m = name.match(/^xl\/media\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|gif|webp|bmp|svg|emf|wmf)/i);
+          if (m) found.add(m[0].toLowerCase());
         }
       }
       return found.size;
